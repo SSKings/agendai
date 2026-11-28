@@ -4,8 +4,12 @@ Agendamento online para pequenos negócios — barbearias, salões, clínicas, e
 o cliente escolhe o serviço, o profissional e o horário em segundos, sem criar conta, e recebe lembretes antes do
 atendimento. Cancelou? A vaga vai sozinha para quem está na lista de espera.
 
-> **Situação:** fase 0 (fundação) — login da equipe, estabelecimento com isolamento em três camadas e toda a rede de
-> proteção no CI. Ver [docs/roadmap.md](docs/roadmap.md).
+> **Situação:** fases 0 a 2 completas e fase 3 em andamento. Já funciona: login da equipe, estabelecimento com
+> isolamento em três camadas (incluindo Row-Level Security), catálogo, equipe por convite, expediente e bloqueios,
+> agendamento sem conflito, página pública com confirmação por código no e-mail, link pessoal do cliente para
+> consultar, cancelar ou remarcar, cache dos horários livres e LGPD (exportar/apagar dados). Da fase 3, já estão na
+> `main` o outbox transacional com RabbitMQ e o worker em processo separado; próximos passos: métricas e reenvio da
+> fila de falhas, lembretes e WhatsApp. Ver [docs/roadmap.md](docs/roadmap.md).
 
 ## Princípios (não negociáveis)
 
@@ -33,7 +37,7 @@ atendimento. Cancelou? A vaga vai sozinha para quem está na lista de espera.
 Pré-requisitos: Java 17, Node 22+ e Docker.
 
 ```bash
-cd backend && ./mvnw spring-boot:run     # sobe PostgreSQL (com os três usuários) e Redis do compose.yaml; API em :8080
+cd backend && ./mvnw spring-boot:run     # sobe PostgreSQL (com os três usuários), Redis, RabbitMQ e Mailpit do compose.yaml; API em :8080
 cd frontend && npm ci && npm run dev     # http://localhost:5173 (chama a API pelo proxy /api)
 ```
 
@@ -61,7 +65,7 @@ docker compose -f deploy/docker-compose.prod.yml --env-file deploy/.env.prod exe
 ## Stack
 
 **Backend:** Java 17 · Spring Boot 4 · Spring Security · Spring Data JPA · Flyway · PostgreSQL (com RLS) · Redis ·
-RabbitMQ (fase 3) · Testcontainers · ArchUnit · JaCoCo · PIT
+RabbitMQ · Testcontainers · ArchUnit · JaCoCo · PIT
 **Frontend:** React · TypeScript · Vite · Tailwind CSS · Vitest · Testing Library (tipos gerados do contrato OpenAPI)
 **Infra:** Docker · nginx · GitHub Actions · Trivy · CodeQL · Terraform (AWS) · OpenTelemetry · k6
 

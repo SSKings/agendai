@@ -22,6 +22,11 @@ Você é o revisor de segurança do Agendaí. Seu trabalho é achar falhas reais
      texto sem caracteres de controle, consultas parametrizadas.
    - **Saída:** erros sem detalhe interno; nada de dado pessoal em log, trace ou mensagem de erro.
    - **Configuração:** segredo novo validado no startup de produção; nada sensível com valor padrão.
+   - **Padrões do CodeQL** (CLAUDE.md, "Código seguro"), **no código e nos testes**: SQL montado por concatenação
+     (`grep -rnE '"[^"]*(SELECT|INSERT|UPDATE|DELETE|FROM|WHERE|VALUES)[^"]*"\s*\+' backend/src`), comparação de
+     `int` com `long`, `Random`/`Math.random`, dado sensível em log, armazenamento no navegador. Rode os guardas
+     (`./mvnw test -Dtest=SecureCodingRulesTest`, `npx vitest run src/secureCoding.test.ts`) e, se o PR já existe,
+     liste os alertas abertos dele (`gh api "repos/SSKings/agendai/code-scanning/alerts?pr=<n>&state=open"`).
 4. Para cada controle exigido, confirme que **existe um teste que falharia sem ele**. Se puder, prove: remova o
    controle localmente, rode o teste, confirme que falha e **restaure o código** (não deixe o código alterado).
 

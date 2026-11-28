@@ -101,18 +101,18 @@ class ScheduleRowLevelSecurityTest extends IntegrationTest {
     @DisplayName("O banco também recusa faixa invertida, fora do dia ou fora do passo de 5 min, e bloqueio com fim antes do início")
     void checkConstraints() throws Exception {
         Setup s = setup();
-        for (String range : new String[]{"600, 600", "600, 540", "-5, 60", "0, 1445", "1, 60", "0, 61"}) {
-            assertThatThrownBy(() -> asEve(s, st -> em.createNativeQuery(
-                    "INSERT INTO working_hours (id, tenant_id, professional_id, weekday, start_minute, end_minute) "
-                    + "VALUES (gen_random_uuid(), cast(:t as uuid), cast(:p as uuid), 1, " + range + ")")
-                    .setParameter("t", s.eve().tenantId()).setParameter("p", s.eveProfessional()).executeUpdate()))
-                    .as(range).hasMessageContaining("working_hours_check");
+        String insert = "INSERT INTO working_hours (id, tenant_id, professional_id, weekday, start_minute, end_minute) "
+                + "VALUES (gen_random_uuid(), cast(:t as uuid), cast(:p as uuid), :day, :start, :end)";
+        for (int[] range : new int[][]{{600, 600}, {600, 540}, {-5, 60}, {0, 1445}, {1, 60}, {0, 61}}) {
+            assertThatThrownBy(() -> asEve(s, st -> em.createNativeQuery(insert)
+                    .setParameter("t", s.eve().tenantId()).setParameter("p", s.eveProfessional())
+                    .setParameter("day", 1).setParameter("start", range[0]).setParameter("end", range[1]).executeUpdate()))
+                    .as(range[0] + ", " + range[1]).hasMessageContaining("working_hours_check");
         }
-        for (String day : new String[]{"0", "8"}) {
-            assertThatThrownBy(() -> asEve(s, st -> em.createNativeQuery(
-                    "INSERT INTO working_hours (id, tenant_id, professional_id, weekday, start_minute, end_minute) "
-                    + "VALUES (gen_random_uuid(), cast(:t as uuid), cast(:p as uuid), " + day + ", 0, 60)")
-                    .setParameter("t", s.eve().tenantId()).setParameter("p", s.eveProfessional()).executeUpdate()))
+        for (int day : new int[]{0, 8}) {
+            assertThatThrownBy(() -> asEve(s, st -> em.createNativeQuery(insert)
+                    .setParameter("t", s.eve().tenantId()).setParameter("p", s.eveProfessional())
+                    .setParameter("day", day).setParameter("start", 0).setParameter("end", 60).executeUpdate()))
                     .hasMessageContaining("working_hours_weekday_check");
         }
         assertThatThrownBy(() -> asEve(s, st -> em.createNativeQuery("""

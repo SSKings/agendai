@@ -31,7 +31,14 @@ class ClusterLockTest extends IntegrationTest {
 
     /** Executa uma função de advisory lock de sessão, na outra conexão, com a chave do Agendaí (ou só o hash). */
     static boolean call(Connection c, String function, String name, boolean appKey) throws Exception {
-        String sql = appKey ? "SELECT " + function + "(?, hashtext(?))" : "SELECT " + function + "(hashtext(?))";
+        String sql = switch (function + (appKey ? "/app" : "")) {   // SQL fixo por caso: nada montado por concatenação
+            case "pg_try_advisory_lock/app" -> "SELECT pg_try_advisory_lock(?, hashtext(?))";
+            case "pg_advisory_lock/app" -> "SELECT pg_advisory_lock(?, hashtext(?))";
+            case "pg_advisory_unlock/app" -> "SELECT pg_advisory_unlock(?, hashtext(?))";
+            case "pg_advisory_lock" -> "SELECT pg_advisory_lock(hashtext(?))";
+            case "pg_advisory_unlock" -> "SELECT pg_advisory_unlock(hashtext(?))";
+            default -> throw new IllegalArgumentException(function);
+        };
         try (PreparedStatement ps = c.prepareStatement(sql)) {
             int i = 1;
             if (appKey) ps.setInt(i++, ClusterLock.APP);

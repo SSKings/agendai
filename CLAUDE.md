@@ -28,6 +28,27 @@ você vai mexer (produto, arquitetura, segurança, testes, ADRs).
 - Mudou comportamento, decisão ou controle → atualize a documentação correspondente no mesmo PR.
 - Nunca commite segredos (`.env*`, certificados, tokens). Dados pessoais de verdade nunca entram em teste.
 
+## Código seguro (o que o CodeQL barra — vale também para os testes)
+
+Estes padrões viram alerta de segurança no PR. Os testes `SecureCodingRulesTest` (backend) e `secureCoding.test.ts`
+(front) pegam os que dá para pegar antes, no `verify`/`coverage`; o resto é revisão.
+
+- **SQL só parametrizado** (`?`, `:nome`, `setParameter`), **inclusive em teste**. Nada de `"... WHERE x = '" + v + "'"`
+  nem `"SELECT " + funcao + "(...)"`: precisando variar o SQL, um literal fixo por caso (`switch`). Concatenar só
+  literal com literal ou com constante de compilação (`MAIÚSCULAS`). (`java/concatenated-sql-query`)
+- **Comparar tipos iguais**: contador `int` contra limite `long` num laço é alerta — converta o limite
+  (`(int) Math.min(...)`) ou use `long` nos dois. (`java/comparison-with-wider-type`)
+- **Aleatório só de `SecureRandom`** (Java) e `crypto.getRandomValues` (front); nunca `Random`, `Math.random`,
+  `ThreadLocalRandom`. (`*/insecure-randomness`)
+- **Nada sensível em log**: nem senha, token, código, e-mail, telefone ou corpo de mensagem — só ids e números.
+  (`java/sensitive-log`)
+- **Front:** nada no `localStorage`; `sessionStorage` só onde está registrado (convite pendente); sem `eval`,
+  `new Function` nem `dangerouslySetInnerHTML`. (`js/clear-text-storage-of-sensitive-data`)
+- **Configuração:** nenhuma senha vazia ou de exemplo em arquivo versionado. (`*/empty-password-in-configuration-file`)
+- Depois de cada push, olhe os alertas do PR antes de dar o trabalho por pronto:
+  `gh api "repos/SSKings/agendai/code-scanning/alerts?pr=<n>&state=open"`. Alerta novo se corrige no mesmo PR — e,
+  se o padrão der para detectar, vira regra nos testes acima.
+
 ## Comandos
 
 ```bash

@@ -10,6 +10,10 @@ management:
   server:
     port: 8081
     address: 127.0.0.1
+  endpoints:
+    web:
+      exposure:
+        include: health,metrics      # métricas dos eventos (MessagingWatch), só no localhost: docs/operacao.md
   health:
     rabbit:
       enabled: true              # sem o broker o worker não faz nada: aparece como unhealthy

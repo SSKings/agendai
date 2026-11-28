@@ -80,6 +80,7 @@ class OutboxPublisherTest {
         assertThat(first.getMessageProperties().getMessageId()).isEqualTo(a.toString());
         assertThat(first.getMessageProperties().getDeliveryMode()).isEqualTo(MessageDeliveryMode.PERSISTENT);
         assertThat(first.getMessageProperties().getContentType()).isEqualTo("application/json");
+        assertThat(first.getMessageProperties().getTimestamp()).as("o prazo do reenvio conta daqui").isEqualTo(java.util.Date.from(now));
         assertThat(new String(first.getBody(), StandardCharsets.UTF_8)).isEqualTo("{\"n\":1}");
         verify(published).setParameter("ids", new UUID[]{a, b});
         verify(published).setParameter("now", now);

@@ -69,6 +69,9 @@ public class SecurityConfig {
                 .authorizeHttpRequests(a -> {
                     a.requestMatchers(HttpMethod.POST, "/api/auth/register", "/api/auth/login", "/api/auth/refresh").permitAll()
                      .requestMatchers(HttpMethod.GET, "/actuator/health").permitAll()
+                     // só o worker expõe as métricas, e só no localhost do container (application-worker.yml); na API o
+                     // endpoint nem existe (404)
+                     .requestMatchers(HttpMethod.GET, "/actuator/metrics", "/actuator/metrics/*").permitAll()
                      // página pública do estabelecimento: guard próprio por link (PublicAccess, ADR-011)
                      .requestMatchers(HttpMethod.GET, "/api/public/**").permitAll()
                      // reserva, agendamento pendente e confirmação por código (2b): mesmo guard por link

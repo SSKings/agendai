@@ -67,6 +67,7 @@ public class OutboxPublisher {
                 Message m = MessageBuilder.withBody(((String) r[2]).getBytes(StandardCharsets.UTF_8))
                         .setContentType("application/json")
                         .setMessageId(r[0].toString())
+                        .setTimestamp(java.util.Date.from(clock.instant()))   // prazo do reenvio da fila de falhas
                         .setDeliveryMode(MessageDeliveryMode.PERSISTENT)
                         .build();
                 ops.send(Messaging.EXCHANGE, (String) r[1], m);

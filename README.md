@@ -44,7 +44,7 @@ Documentação interativa da API (só em dev): http://localhost:8080/swagger-ui.
 
 Pilha de produção (nginx com TLS, backend em três papéis — migrate, API e worker —, PostgreSQL, Redis, RabbitMQ), como o CI sobe: veja o cabeçalho de
 [deploy/docker-compose.prod.yml](deploy/docker-compose.prod.yml) e o teste ponta a ponta
-[deploy/e2e-smoke.py](deploy/e2e-smoke.py).
+[deploy/e2e-smoke.py](deploy/e2e-smoke.py). Alertas, métricas e reenvio da fila de falhas: [docs/operacao.md](docs/operacao.md).
 
 **Atualizando um banco que já existe** (produção ou o volume de dev): o PostgreSQL só roda `deploy/db-init` com o
 volume vazio, e algumas migrações dependem do que esses scripts criam (papéis, extensões como `btree_gist`). Antes de

@@ -1,0 +1,17 @@
+# Papel "redrive" (comando avulso, docs/operacao.md): devolve a fila de falhas para a dos e-mails e sai
+# (DeadLetterRedrive). Usa o ambiente do worker (banco e RabbitMQ); não consome, não publica o outbox, não roda jobs,
+# não abre porta nenhuma.
+server:
+  port: -1
+spring:
+  flyway:
+    enabled: false
+agendai:
+  jwt:
+    required: false
+  outbox:
+    enabled: false
+  worker:
+    enabled: false
+  jobs:
+    enabled: false

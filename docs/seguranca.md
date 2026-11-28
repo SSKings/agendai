@@ -61,7 +61,8 @@ A coluna "Teste" aponta o teste que falha sem o controle (ou a fase em que o con
   marcar como publicado, o `payload` vira nulo (`CHECK` garante). O `outbox_events` tem RLS por estabelecimento; o
   publicador lê por funções `SECURITY DEFINER` que só pegam e marcam.
 - Na fila, a mensagem fica até ser consumida (segundos; até 3 h com o provedor fora); na fila de falhas e na dos não
-  roteados, no máximo 7 dias (TTL e teto de 10 mil). Risco aceito: nesse tempo o link pessoal (token em claro) e o
+  roteados, no máximo 7 dias (TTL e teto de 10 mil; o reenvio conta os 7 dias da publicação e descarta o que passou,
+  e o que já foi reenviado 3 vezes — reenviar não estica o prazo). Risco aceito: nesse tempo o link pessoal (token em claro) e o
   e-mail ficam no disco do RabbitMQ, na rede interna e no volume dele — fora do alcance da anonimização (LGPD). O
   código de confirmação nunca passa pelo outbox (emenda ao ADR-003).
 - Container do RabbitMQ sem root (usuário da imagem), sem capacidades, sistema de arquivos somente leitura (dados no
@@ -69,8 +70,16 @@ A coluna "Teste" aponta o teste que falha sem o controle (ou a fase em que o con
   distribuição) só na rede `data`.
 - `processed_events` não tem `tenant_id` nem RLS, de propósito: guarda só o id do evento e a hora (nenhum dado de
   estabelecimento ou cliente).
+- Operação (3b2): as métricas do worker ficam no localhost do container (`health,metrics` na 8081, nada sai para a
+  rede); os alertas vão para o log só com números e nomes de fila, nunca conteúdo de mensagem. O reenvio da fila de
+  falhas é um comando avulso (`redrive`), que exige acesso ao host — nenhum endpoint, nenhuma porta. A limpeza apaga os
+  eventos publicados (já sem conteúdo) depois de 7 dias e os ids processados depois de 14, por funções `SECURITY
+  DEFINER` que só fazem isso (V11), e nunca os pendentes. O banco garante um piso, seja qual for a data que quem chama
+  mandar: nada publicado há menos de 1 dia, nem processado há menos de 10 (mais que 3 h de tentativas + 7 dias da fila
+  de falhas) — um bug ou uma injeção de SQL que chame a limpeza com "agora" não apaga a idempotência.
 - Pendente (antes da 3c): papel próprio do worker no banco, com EXECUTE só nas funções dele (`outbox_claim`,
-  `outbox_published`, V7, V9) — hoje a API e o worker usam o mesmo usuário, só de DML, e as funções têm EXECUTE público.
+  `outbox_published`, `outbox_backlog`, `outbox_purge`, `processed_events_purge`, V7, V9) — hoje a API e o worker usam
+  o mesmo usuário, só de DML, e as funções têm EXECUTE público.
 - Risco aceito: a senha das definições vai do `rabbitmqctl` ao nó pela distribuição do Erlang, sem TLS, na rede
   interna `data` — o mesmo nível do login AMQP dos serviços.
 - Testes: `OutboxIntegrationTest` (RabbitMQ fora → o aviso sai quando volta; duplicado → um e-mail; evento travado
@@ -81,7 +90,10 @@ A coluna "Teste" aponta o teste que falha sem o controle (ou a fase em que o con
   `RabbitPermissionsTest` (o script de produção num broker com o administrador da 3a: o que o worker pode e não pode,
   troca de senha, usuário à mão apagado, senha fraca ou fora do alfabeto recusada), `RolesTest` (o que cada papel
   sobe), `MigrateOnlyTest`, `ProductionConfigValidatorTest` (o que cada papel exige) e o E2E de produção (upgrade da
-  3a: o aviso sai pelo worker separado e só sobra o usuário do worker no broker).
+  3a: o aviso sai pelo worker separado e só sobra o usuário do worker no broker). Na 3b2: `EventsCleanupTest` (o que
+  sai e o que fica, pendente nunca, uma instância por vez, lote), `ClusterLockTest`, `MessagingWatchTest` (limites e
+  mudança de estado), `DeadLetterRedriveTest` (limite, ordem, só o que estava lá, malformada) e, no CI de produção, o
+  comando de reenvio e as métricas do worker com a configuração real.
 
 ## Riscos aceitos (revisão da fase 0)
 

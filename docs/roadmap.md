@@ -6,9 +6,9 @@ desempenho da fase medidas. Nenhuma fase começa antes de a anterior estar merge
 | Fase | Conteúdo | Situação |
 |---|---|---|
 | 0 — Fundação | Base do projeto e rede de proteção no CI | concluída (PR #1) |
-| 1 — Agenda | Serviços, profissionais, expediente, horários livres, agendamento sem conflito | em andamento |
-| 2 — Agendamento público | Link público, reserva temporária, confirmação por código, cancelar/remarcar | |
-| 3 — Eventos e notificações | Outbox, RabbitMQ, worker, lembretes | |
+| 1 — Agenda | Serviços, profissionais, expediente, horários livres, agendamento sem conflito | concluída (PRs #6–#10) |
+| 2 — Agendamento público | Link público, reserva temporária, confirmação por código, cancelar/remarcar | concluída (PRs #11–#14) |
+| 3 — Eventos e notificações | Outbox, RabbitMQ, worker, lembretes | em andamento: 3a, 3b1 e 3b2 concluídas (PRs #15, #16, #18); próxima: 3c lembretes |
 | 4 — Lista de espera e indicadores | Oferta de vaga, política de cancelamento, faltas, painel | |
 | 5 — Nuvem | Terraform na AWS, deploy contínuo, demo pública | |
 
@@ -75,7 +75,8 @@ Em PRs: **3a** RabbitMQ, outbox, publicador com confirmação e consumidor idemp
 falhas (os avisos ao cliente deixam de ser "melhor esforço"); **3b1** worker como processo separado (papéis `migrate`,
 `api` e `worker`, a mesma imagem; só o worker fala com o RabbitMQ, com o mínimo de permissão); **3b2** métricas e alerta (outbox
 parado, fila de falhas, não roteados), reenvio da fila de falhas e limpeza de `outbox_events`/`processed_events` (com
-trava distribuída) — roteiro em [operacao.md](operacao.md); **3c** lembretes 24 h e 2 h antes; **3d** WhatsApp (canal opcional).
+trava distribuída) — roteiro em [operacao.md](operacao.md); **3c** papel próprio do worker no banco (EXECUTE só nas funções dele) e lembretes 24 h e 2 h antes; **3d** WhatsApp
+(canal opcional).
 
 - Outbox na transação do agendamento; publicador com `SKIP LOCKED` e *publisher confirms*.
 - Worker de notificações separado: e-mail, idempotência, novas tentativas, fila de falhas, alerta.

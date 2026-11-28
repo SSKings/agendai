@@ -1,0 +1,36 @@
+-- Conferência dos papéis do banco depois de um deploy (o CI roda no banco que passou pelo upgrade). Em produção, com o
+-- superusuário: psql -c "SET agendai.check_app = '<DATABASE_USERNAME>'; SET agendai.check_worker = '<DATABASE_WORKER_USERNAME>';"
+--               -f deploy/check-roles.sql
+-- Qualquer linha de erro aborta (ON_ERROR_STOP): o deploy não é dado como pronto.
+\set ON_ERROR_STOP on
+DO $$
+DECLARE
+    app    text := current_setting('agendai.check_app');
+    worker text := current_setting('agendai.check_worker');
+    bad    text;
+BEGIN
+    IF pg_has_role(app, 'agendai_role_worker', 'MEMBER') THEN
+        RAISE EXCEPTION 'o login da API (%) está no grupo do worker', app;
+    END IF;
+    IF pg_has_role(worker, 'agendai_role_api', 'MEMBER') THEN
+        RAISE EXCEPTION 'o login do worker (%) está no grupo da API', worker;
+    END IF;
+    SELECT string_agg(p.proname, ', ') INTO bad FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+     WHERE n.nspname = 'public'
+       AND NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.objid = p.oid AND d.deptype = 'e')   -- as de extensão (btree_gist)
+       AND (p.proacl IS NULL OR EXISTS (SELECT 1 FROM aclexplode(p.proacl) a WHERE a.grantee = 0));
+    IF bad IS NOT NULL THEN RAISE EXCEPTION 'funções executáveis por todos: %', bad; END IF;
+    -- pelo oid, não pelo nome: a ordem das condições do WHERE não é garantida
+    SELECT string_agg(c.relname, ', ') INTO bad FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+     WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p') AND c.relname <> 'processed_events'
+       AND has_table_privilege(worker, c.oid, 'SELECT,INSERT,UPDATE,DELETE,TRUNCATE');
+    IF bad IS NOT NULL THEN RAISE EXCEPTION 'o worker mexe em tabelas de estabelecimento: %', bad; END IF;
+    IF has_table_privilege(app, 'public.processed_events', 'SELECT,INSERT,UPDATE,DELETE,TRUNCATE') THEN
+        RAISE EXCEPTION 'a API mexe na idempotência do worker';
+    END IF;
+    IF has_function_privilege(app, 'outbox_purge(timestamptz, integer)', 'EXECUTE')
+       OR has_function_privilege(worker, 'tenant_by_slug(text)', 'EXECUTE') THEN
+        RAISE EXCEPTION 'função do papel errado executável';
+    END IF;
+    RAISE NOTICE 'papéis do banco conferidos: API=%, worker=%', app, worker;
+END $$;

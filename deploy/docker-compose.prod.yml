@@ -27,6 +27,8 @@ services:
       DATABASE_MIGRATION_PASSWORD: ${DATABASE_MIGRATION_PASSWORD:?}
       DATABASE_USERNAME: ${DATABASE_USERNAME:?}
       DATABASE_PASSWORD: ${DATABASE_PASSWORD:?}
+      DATABASE_WORKER_USERNAME: ${DATABASE_WORKER_USERNAME:?defina DATABASE_WORKER_USERNAME}
+      DATABASE_WORKER_PASSWORD: ${DATABASE_WORKER_PASSWORD:?defina DATABASE_WORKER_PASSWORD}
     volumes:
       - db-data:/var/lib/postgresql/data
       - ./db-init:/docker-entrypoint-initdb.d:ro
@@ -178,7 +180,8 @@ services:
 
   # Papel worker: publica o outbox, consome as filas (e-mails), declara a topologia no RabbitMQ e roda os jobs de
   # manutenção. Sem porta da API; o health fica no localhost do container (só o healthcheck o vê). Não recebe JWT, Redis
-  # nem o dono das tabelas. Escala com --scale worker=N (outbox com SKIP LOCKED, jobs idempotentes).
+  # nem o dono das tabelas; no banco, usuário próprio (DATABASE_WORKER_USERNAME), que não lê tabela de estabelecimento.
+  # Escala com --scale worker=N (outbox com SKIP LOCKED, jobs idempotentes).
   worker:
     logging: *logging
     build: ../backend
@@ -194,8 +197,9 @@ services:
       # heap menor que o da API: o resto do container é metaspace, code cache e pilhas das threads
       JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=60 -XX:MaxMetaspaceSize=160m -XX:+ExitOnOutOfMemoryError
       DATABASE_URL: jdbc:postgresql://db:5432/${DATABASE_NAME:-agendai}
-      DATABASE_USERNAME: ${DATABASE_USERNAME:?}
-      DATABASE_PASSWORD: ${DATABASE_PASSWORD:?}
+      # papel próprio no banco (3c1): só as funções dele e a idempotência, nenhuma tabela de estabelecimento
+      DATABASE_USERNAME: ${DATABASE_WORKER_USERNAME:?}
+      DATABASE_PASSWORD: ${DATABASE_WORKER_PASSWORD:?}
       DATABASE_POOL_SIZE: ${WORKER_DATABASE_POOL_SIZE:-7}   # 2 consumidores + outbox + 4 jobs (expiração, retenção, vigia, limpeza)
       RABBITMQ_HOST: rabbitmq
       RABBITMQ_USERNAME: agendai_worker

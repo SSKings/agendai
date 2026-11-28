@@ -164,6 +164,8 @@ jobs:
           DATABASE_MIGRATION_PASSWORD=$(openssl rand -hex 24)
           DATABASE_USERNAME=agendai_app
           DATABASE_PASSWORD=$(openssl rand -hex 24)
+          DATABASE_WORKER_USERNAME=agendai_worker
+          DATABASE_WORKER_PASSWORD=$(openssl rand -hex 24)
           REDIS_PASSWORD=$(openssl rand -hex 24)
           # RABBITMQ_PASSWORD: só a versão da main antes da 3b (passo de upgrade) usa
           RABBITMQ_PASSWORD=$(openssl rand -hex 24)
@@ -222,6 +224,11 @@ jobs:
           compose up -d --build --wait --wait-timeout 300
           users=$(compose exec -T rabbitmq rabbitmqctl -q list_users --no-table-headers | cut -f1)
           [ "$users" = "agendai_worker" ] || { echo "::error::usuários do RabbitMQ: $users"; exit 1; }
+          # papéis do banco depois do upgrade (db-init de novo + V12): deploy/check-roles.sql
+          set -a; . deploy/.env.prod; set +a
+          compose exec -T db psql -v ON_ERROR_STOP=1 -U "$DATABASE_ADMIN_USERNAME" -d "$DATABASE_NAME" \
+            -c "SET agendai.check_app = '$DATABASE_USERNAME'; SET agendai.check_worker = '$DATABASE_WORKER_USERNAME';" \
+            -f - < deploy/check-roles.sql
 
       - name: Teste ponta a ponta (nginx TLS → API → PostgreSQL e Redis)
         run: |

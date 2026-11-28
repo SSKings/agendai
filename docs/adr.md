@@ -59,6 +59,16 @@ subida (a API publicando antes de o worker declarar a topologia) e não ganharia
 não sai de qualquer jeito; (2) a API migrando o banco — daria a ela a senha do dono das tabelas e faria o worker
 esperar a API saudável (que depende do SMTP e do Redis); (3) definições com hash da senha carregadas na partida do
 broker — gerar o hash no deploy é mais frágil que deixar o próprio RabbitMQ gerá-lo.
+**Emenda (fase 3b2):** a operação dos eventos fica no worker: métricas (Micrometer, só no localhost do container) e
+alertas no log em JSON, só na mudança de estado, com o campo `agendai.alert` para um coletor de log disparar — sem
+Prometheus nem painel por enquanto (entram com a nuvem, fase 5). O reenvio da fila de falhas é um comando avulso
+(perfil `redrive`), não um endpoint: exige acesso ao host e não abre porta. Ele publica direto na fila dos e-mails,
+fora do outbox — exceção consciente: é a reentrega de uma mensagem que já existia (o worker é idempotente), não um
+evento novo; e não estica a vida da mensagem (descarta o que passou de 7 dias da publicação ou de 3 reenvios). Para
+tarefas de um executor só, uma trava do PostgreSQL (`ClusterLock`, advisory lock preso à transação) em vez de uma
+biblioteca (ShedLock) ou do Redis: o banco já é a fonte de verdade, a trava some sozinha se a instância cair, e o
+worker nem tem acesso ao Redis. Na limpeza ela poupa trabalho (as funções já usam `SKIP LOCKED` e duas réplicas só
+dividiriam as linhas); o trabalho por linha, como os lembretes, continua com `SKIP LOCKED`.
 
 ## ADR-004 — TDD e 100% de cobertura exigidos pelo CI
 

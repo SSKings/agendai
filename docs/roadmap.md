@@ -75,7 +75,7 @@ Em PRs: **3a** RabbitMQ, outbox, publicador com confirmação e consumidor idemp
 falhas (os avisos ao cliente deixam de ser "melhor esforço"); **3b1** worker como processo separado (papéis `migrate`,
 `api` e `worker`, a mesma imagem; só o worker fala com o RabbitMQ, com o mínimo de permissão); **3b2** métricas e alerta (outbox
 parado, fila de falhas, não roteados), reenvio da fila de falhas e limpeza de `outbox_events`/`processed_events` (com
-trava distribuída); **3c** lembretes 24 h e 2 h antes; **3d** WhatsApp (canal opcional).
+trava distribuída) — roteiro em [operacao.md](operacao.md); **3c** lembretes 24 h e 2 h antes; **3d** WhatsApp (canal opcional).
 
 - Outbox na transação do agendamento; publicador com `SKIP LOCKED` e *publisher confirms*.
 - Worker de notificações separado: e-mail, idempotência, novas tentativas, fila de falhas, alerta.

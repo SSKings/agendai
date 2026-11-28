@@ -104,6 +104,16 @@ class ArchitectureTest {
     }
 
     @Test
+    @DisplayName("O pacote db é infraestrutura: não depende de nenhum módulo")
+    void dbIsInfrastructure() {
+        noClasses().that().resideInAPackage("..db..")
+                .should().dependOnClassesThat().resideInAnyPackage("..booking..", "..publicbooking..", "..catalog..", "..schedule..",
+                        "..notification..", "..auth..", "..user..")
+                .because("o pacote db é infraestrutura compartilhada (sessão do banco, RLS, trava entre instâncias)")
+                .check(APP);
+    }
+
+    @Test
     @DisplayName("RabbitMQ só pelo módulo de notificação: os outros mandam eventos pelo outbox, na transação (ADR-003)")
     void messagingOnlyThroughOutbox() {
         noClasses().that().resideOutsideOfPackages("..notification..")

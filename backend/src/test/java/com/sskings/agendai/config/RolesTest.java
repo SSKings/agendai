@@ -23,21 +23,29 @@ import static org.mockito.Mockito.mock;
  */
 class RolesTest {
 
-    static final List<String> BACKGROUND = List.of("outboxPublisher", "emailWorker", "pendingExpiry", "customerRetention", "migrateOnly");
+    static final List<String> BACKGROUND = List.of("outboxPublisher", "emailWorker", "messagingWatch", "pendingExpiry", "customerRetention",
+            "eventsCleanup", "migrateOnly", "deadLetterRedrive");
+    static final List<String> WORKER = List.of("outboxPublisher", "emailWorker", "messagingWatch", "pendingExpiry", "customerRetention",
+            "eventsCleanup");
     static final String RABBIT = "org.springframework.boot.rabbitmq.autoconfigure.RabbitAutoConfiguration";
 
     /** Só os componentes de fundo, com as dependências de mentira: o que importa aqui é se o bean existe. */
     @Configuration
     @ComponentScan(basePackages = "com.sskings.agendai", useDefaultFilters = false, includeFilters = @ComponentScan.Filter(
-            type = FilterType.REGEX, pattern = ".*\\.(OutboxPublisher|EmailWorker|PendingExpiry|CustomerRetention|MigrateOnly)"))
+            type = FilterType.REGEX, pattern = ".*\\.(OutboxPublisher|EmailWorker|MessagingWatch|PendingExpiry|CustomerRetention|EventsCleanup|MigrateOnly|DeadLetterRedrive)"))
     static class Background {}
 
     final ApplicationContextRunner runner = new ApplicationContextRunner()
             .withInitializer(new ConfigDataApplicationContextInitializer())
+            .withInitializer(ctx -> ctx.getBeanFactory().setConversionService(
+                    org.springframework.boot.convert.ApplicationConversionService.getSharedInstance()))   // Duration nos @Value
             .withUserConfiguration(Background.class)
             .withBean(RabbitTemplate.class, () -> mock(RabbitTemplate.class))
             .withBean(TransactionTemplate.class, () -> mock(TransactionTemplate.class))
             .withBean(Clock.class, Clock::systemUTC)
+            .withBean(org.springframework.amqp.core.AmqpAdmin.class, () -> mock(org.springframework.amqp.core.AmqpAdmin.class))
+            .withBean(io.micrometer.core.instrument.MeterRegistry.class, io.micrometer.core.instrument.simple.SimpleMeterRegistry::new)
+            .withBean(com.sskings.agendai.db.ClusterLock.class, () -> mock(com.sskings.agendai.db.ClusterLock.class))
             .withBean(jakarta.persistence.EntityManagerFactory.class, () -> mock(jakarta.persistence.EntityManagerFactory.class))
             .withBean(com.sskings.agendai.notification.Mailer.class, () -> mock(com.sskings.agendai.notification.Mailer.class))
             .withInitializer(ctx -> {
@@ -78,8 +86,9 @@ class RolesTest {
     void worker() {
         runner.withPropertyValues("spring.profiles.active=prod,worker").run(ctx -> {
             assertThat(ctx).hasNotFailed();
-            assertThat(background(ctx)).containsExactly("outboxPublisher", "emailWorker", "pendingExpiry", "customerRetention");
+            assertThat(background(ctx)).containsExactlyElementsOf(WORKER);
             assertThat(prop(ctx, "server.port")).isEqualTo("-1");
+            assertThat(prop(ctx, "management.endpoints.web.exposure.include")).isEqualTo("health,metrics");
             assertThat(prop(ctx, "management.server.port")).isEqualTo("8081");
             assertThat(prop(ctx, "management.server.address")).isEqualTo("127.0.0.1");
             assertThat(prop(ctx, "management.health.redis.enabled")).isEqualTo("false");
@@ -105,9 +114,22 @@ class RolesTest {
     }
 
     @Test
+    @DisplayName("prod,redrive: só reenvia a fila de falhas e sai — sem porta, sem consumir, sem outbox, sem jobs, sem migrar")
+    void redrive() {
+        runner.withPropertyValues("spring.profiles.active=prod,redrive").run(ctx -> {
+            assertThat(ctx).hasNotFailed();
+            assertThat(background(ctx)).containsExactly("deadLetterRedrive");
+            assertThat(prop(ctx, "server.port")).isEqualTo("-1");
+            assertThat(prop(ctx, "spring.flyway.enabled")).isEqualTo("false");
+            assertThat(prop(ctx, "spring.autoconfigure.exclude")).as("fala com o RabbitMQ").isNull();
+            assertThat(prop(ctx, "agendai.jwt.required")).isEqualTo("false");
+        });
+    }
+
+    @Test
     @DisplayName("Sem papel (dev, testes): um processo faz tudo, menos sair depois de migrar")
     void allInOne() {
         runner.withPropertyValues("spring.profiles.active=test").run(ctx ->
-                assertThat(background(ctx)).containsExactly("outboxPublisher", "emailWorker", "pendingExpiry", "customerRetention"));
+                assertThat(background(ctx)).containsExactlyElementsOf(WORKER));
     }
 }

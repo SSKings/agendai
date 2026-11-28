@@ -59,10 +59,10 @@ jobs:
             # os agendamentos usam o catálogo e a agenda (offer, calendar): os testes deles também matam mutantes aqui
             tests: com.sskings.agendai.catalog.*Test,com.sskings.agendai.schedule.*Test,com.sskings.agendai.booking.*Test,com.sskings.agendai.publicbooking.*Test
           - area: agendamentos
-            classes: com.sskings.agendai.booking.*,com.sskings.agendai.notification.*,com.sskings.agendai.db.DbSession*
+            classes: com.sskings.agendai.booking.*,com.sskings.agendai.notification.*,com.sskings.agendai.db.DbSession*,com.sskings.agendai.db.ClusterLock
             # a regra "profissional só na própria agenda" é testada junto com o convite (quem cria o vínculo); o pendente,
             # o código e o e-mail, pela reserva da página pública
-            tests: com.sskings.agendai.booking.*Test,com.sskings.agendai.catalog.InviteIntegrationTest,com.sskings.agendai.publicbooking.PublicReservationIntegrationTest,com.sskings.agendai.publicbooking.ManageLinkIntegrationTest,com.sskings.agendai.db.DbSessionTest,com.sskings.agendai.notification.*Test
+            tests: com.sskings.agendai.booking.*Test,com.sskings.agendai.catalog.InviteIntegrationTest,com.sskings.agendai.publicbooking.PublicReservationIntegrationTest,com.sskings.agendai.publicbooking.ManageLinkIntegrationTest,com.sskings.agendai.db.DbSessionTest,com.sskings.agendai.db.ClusterLockTest,com.sskings.agendai.notification.*Test
     defaults:
       run:
         working-directory: backend
@@ -227,6 +227,21 @@ jobs:
         run: |
           bash ../wait-https.sh "$URL"
           MAILPIT_URL=http://127.0.0.1:18025 python3 deploy/e2e-smoke.py "$URL"
+
+      # Operação (docs/operacao.md) com a configuração real de produção: as métricas do worker respondem e o comando de
+      # reenvio da fila de falhas sobe, reenvia (nada, aqui) e sai com 0.
+      - name: Operação — métricas do worker e reenvio da fila de falhas
+        run: |
+          compose() { docker compose -p "$PROJECT" -f deploy/docker-compose.prod.yml -f deploy/docker-compose.ci.yml --env-file deploy/.env.prod "$@"; }
+          # a primeira medição sai 1 min depois de subir; até lá a métrica vale -1 (não medido)
+          metric="http://127.0.0.1:8081/actuator/metrics/agendai.queue.messages?tag=queue:agendai.notifications.email.dlq"
+          for i in $(seq 1 30); do
+            compose exec -T worker wget -qO- "$metric" | grep -q '"value":0.0' && break
+            [ "$i" = 30 ] && { echo "::error::métrica da fila de falhas não mediu"; compose exec -T worker wget -qO- "$metric"; exit 1; }
+            sleep 5
+          done
+          out=$(compose run --rm --no-deps -T -e SPRING_PROFILES_ACTIVE=prod,redrive worker)
+          echo "$out" | grep -q 'Reenvio da fila de falhas: 0' || { echo "$out" | tail -40; exit 1; }
 
       # Barra vulnerabilidade HIGH/CRITICAL que já tem correção. Exceções justificadas e com validade: .trivyignore.yaml
       # A lista vem do compose (com o digest: imagem fixada só por digest não tem tag). O PostgreSQL fica de fora: as

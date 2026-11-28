@@ -16,6 +16,10 @@ agendai:
     max-attempts: 4
   pending:
     expiry-every: PT1H           # o job de expiração não roda sozinho no meio dos testes (eles o chamam direto)
+  watch:
+    every: PT1H                  # o vigia e a limpeza também não (os testes os chamam direto)
+  cleanup:
+    every: PT1H
   jwt:
     secret: test-secret-only-for-tests-0123456789-abcdefghijklmnopqrstuvwxyz
   refresh:

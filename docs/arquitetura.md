@@ -103,7 +103,7 @@ Implementado na fase 3a (`notification`: `Outbox`, `OutboxPublisher`, `EmailWork
    Filas *quorum*.
 4. O RabbitMQ fora do ar não derruba a API (ela nem conecta nele, 3b1): os avisos esperam no outbox. No worker, o
    publicador usa uma conexão própria (broker bloqueando publicações não para os consumidores), e os jobs agendados
-   têm 3 threads (outbox, expiração de pendentes e retenção não esperam uns pelos outros).
+   têm 5 threads (outbox, expiração de pendentes, retenção, vigia e limpeza não esperam uns pelos outros).
 
 Garantia: um agendamento confirmado **sempre** gera seus avisos, mesmo que o RabbitMQ esteja fora no momento (ADR-003).
 
@@ -114,8 +114,9 @@ A mesma imagem roda em três papéis (perfis do Spring; em dev e nos testes, sem
 | Papel | Faz | Não faz |
 |---|---|---|
 | `migrate` | aplica as migrações (Flyway, dono das tabelas) e sai | HTTP, RabbitMQ, componentes de fundo |
+| `redrive` | comando avulso: devolve a fila de falhas e sai (ambiente do worker) | HTTP, consumir, outbox, jobs, migrar |
 | `api` | HTTP (atrás do nginx); grava o outbox na transação | falar com o RabbitMQ (autoconfiguração excluída), jobs, migrar |
-| `worker` | publica o outbox, consome as filas, declara a topologia, jobs (expiração de pendentes, retenção) | HTTP da API (`server.port=-1`; health na 8081 só no localhost), migrar |
+| `worker` | publica o outbox, consome as filas, declara a topologia, jobs (expiração de pendentes, retenção, vigia dos eventos, limpeza) | HTTP da API (`server.port=-1`; health na 8081 só no localhost), migrar |
 
 Cada componente de fundo liga por propriedade (`agendai.outbox.enabled`, `agendai.worker.enabled`,
 `agendai.jobs.enabled`), e os perfis (`application-{migrate,api,worker}.yml`) só as combinam. Ordem de subida: banco
@@ -124,12 +125,26 @@ topologia na mesma conexão em que publica, o primeiro evento nunca encontra o e
 API e de worker podem rodar juntas (outbox com `SKIP LOCKED`, jobs idempotentes; prefetch 2 para uma réplica lenta não
 segurar e-mails que outra mandaria).
 
-Conexões com o banco: `réplicas_api × 20 + réplicas_worker × 5 + 2 (migrate) + folga < max_connections` (100 no
+Conexões com o banco: `réplicas_api × 20 + réplicas_worker × 7 + 2 (migrate) + folga < max_connections` (100 no
 padrão do PostgreSQL). Com mais réplicas, baixar `DATABASE_POOL_SIZE` da API. O pool do worker cobre 2 consumidores
-(que seguram a transação durante o envio SMTP), o outbox e os 2 jobs: subir a `concurrency` exige subir o pool.
+(que seguram a transação durante o envio SMTP), o outbox e os jobs (expiração, retenção, vigia, limpeza): subir a
+`concurrency` exige subir o pool.
 
-Lembretes (24 h e 2 h antes): agendados no banco; um job com trava distribuída (`SKIP LOCKED`) cria os eventos na hora
-certa — sem `@Scheduled` que rodaria em todas as instâncias ao mesmo tempo.
+### Operação dos eventos (fase 3b2)
+
+No worker: `MessagingWatch` (liga com `agendai.worker.enabled`; métricas do outbox e das filas, alertas no log só na
+mudança de estado), `EventsCleanup` (liga com `agendai.jobs.enabled`; apaga publicados com mais de 7 dias e ids
+processados com mais de 14, em lotes, uma réplica por vez pela `ClusterLock`) e o comando avulso `redrive` (devolve a
+fila de falhas, descartando o que passou de 7 dias ou de 3 reenvios). Roteiro: [operacao.md](operacao.md).
+
+**Trabalho entre instâncias — a regra:** trabalho **por linha** (cada evento do outbox, cada lembrete) é reivindicado
+com `FOR UPDATE SKIP LOCKED`, numa função como a `outbox_claim`, e marcado na mesma transação: as réplicas dividem as
+linhas e nenhuma é feita duas vezes. Tarefa **única** (uma passada de limpeza) usa a `ClusterLock` (advisory lock do
+PostgreSQL preso à transação; quem não pega pula a passada). Nada de Redis para isso: o worker nem o recebe.
+
+Lembretes (24 h e 2 h antes, 3c): agendados no banco; o job reivindica os que venceram com `SKIP LOCKED` e grava o
+evento no outbox na mesma transação, com uma restrição única por (agendamento, tipo) — cada lembrete uma vez, com
+qualquer número de réplicas.
 
 ## Datas e fusos
 
@@ -145,7 +160,7 @@ certa — sem `@Scheduled` que rodaria em todas as instâncias ao mesmo tempo.
 
 - API e worker sem estado: escalam horizontalmente; nenhum dado de uma requisição fica só na memória de uma instância.
 - Limite por IP e reservas no **Redis** (compartilhados entre instâncias), não em mapas locais.
-- Jobs com trava no banco (`SKIP LOCKED`) ou no Redis: rodam uma vez, não uma por instância.
+- Jobs que rodam uma vez, não uma por instância: por linha com `SKIP LOCKED`, tarefa única com a `ClusterLock`.
 - Nenhuma rota devolve lista sem limite: ou é paginada, ou tem teto fixo por estabelecimento (catálogo: 100 serviços e
   50 profissionais; agenda: 28 faixas por profissional, 200 bloqueios futuros, listagem de bloqueios por período de
   até 92 dias), garantido com a trava de escrita por estabelecimento (`DbSession.lockTenant`).

@@ -155,10 +155,22 @@ class ProductionConfigValidatorTest {
     }
 
     @Test
+    @DisplayName("Redrive (comando avulso): exige banco e RabbitMQ; nada do que é da API nem o dono das tabelas")
+    void redriveRole() {
+        AgendaiProperties none = props(null, List.of(), false);
+        new ProductionConfigValidator(role("prod", "redrive"), none, "jdbc:postgresql://db:5432/agendai", "agendai_app", null,
+                null, null, "agendai_worker", "r4bb1t-s3nha-al3atoria-01", null);
+        assertThatThrownBy(() -> new ProductionConfigValidator(role("prod", "redrive"), none, "jdbc:postgresql://db:5432/agendai",
+                "agendai_app", null, null, null, null, null, null))
+                .hasMessageContaining("RABBITMQ_USERNAME").hasMessageContaining("RABBITMQ_PASSWORD")
+                .hasMessageNotContaining("MAIL_HOST").hasMessageNotContaining("JWT_SECRET").hasMessageNotContaining("MIGRATION");
+    }
+
+    @Test
     @DisplayName("Sem papel, ou com mais de um: não sobe (e valida tudo, de todos os papéis)")
     void roleRequired() {
         for (MockEnvironment env : List.of(role("prod"), role("prod", "api", "worker"), role("prod", "worker", "migrate"),
-                role("prod", "api", "migrate"))) {
+                role("prod", "api", "migrate"), role("prod", "worker", "redrive"))) {
             assertThatThrownBy(() -> new ProductionConfigValidator(env, props(GOOD_SECRET, List.of("https://agendai.app"), true),
                     "jdbc:postgresql://db:5432/agendai", "agendai_app", "agendai_owner", "r3d1s-s3nha-al3atoria-0123", "smtp.provedor.com",
                     "agendai_worker", "r4bb1t-s3nha-al3atoria-01", null))

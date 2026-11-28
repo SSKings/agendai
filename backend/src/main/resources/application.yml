@@ -68,7 +68,7 @@ spring:
   task:
     scheduling:
       pool:
-        size: 3                  # no worker: outbox, expiração de pendentes e retenção não esperam uns pelos outros
+        size: 5                  # no worker: outbox, expiração, retenção, vigia e limpeza não esperam uns pelos outros
   data:
     redis:
       host: ${REDIS_HOST:localhost}
@@ -136,9 +136,20 @@ agendai:
   jobs:
     enabled: true                # expiração de pendentes e retenção (papel worker)
   worker:
-    enabled: true                # consome as filas (papel worker)
+    enabled: true                # consome as filas e vigia os eventos (papel worker)
     retry-delay: PT1M            # espera entre as tentativas de um e-mail (fila de espera no broker)
     max-attempts: 180            # 3 h de provedor fora sem perder aviso; depois, fila de falhas
+  watch:
+    every: PT1M                  # métricas e alertas dos eventos (MessagingWatch)
+    outbox-stuck: PT5M           # pendente mais velho que isto: alerta de outbox parado
+  cleanup:
+    every: PT1H                  # limpeza dos eventos (EventsCleanup), uma instância por vez
+    outbox-keep: P7D             # publicados (sem conteúdo) guardados para consulta
+    processed-keep: P14D         # ids processados: além do tempo em que o evento ainda pode voltar (DLQ: 7 dias)
+    batch: 5000                  # por lote; até max-batches lotes por passada (cheio até o fim: aviso no log)
+    max-batches: 20
+  redrive:
+    max: 1000                    # comando avulso de reenvio da fila de falhas (docs/operacao.md)
   max-request-bytes: 65536       # a API só recebe JSON pequeno
   cors:
     allowed-origins: ${CORS_ALLOWED_ORIGINS:}

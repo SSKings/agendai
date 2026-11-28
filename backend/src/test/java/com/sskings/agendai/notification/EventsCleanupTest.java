@@ -15,6 +15,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import java.sql.Connection;
 import java.sql.DriverManager;
+import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.Statement;
 import java.sql.Timestamp;
@@ -102,7 +103,11 @@ class EventsCleanupTest extends IntegrationTest {
         int before = out.getOut().split("Limpeza dos eventos", -1).length;
         try (Connection other = DriverManager.getConnection(postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword());
              Statement st = other.createStatement()) {
-            st.execute("SELECT pg_advisory_lock(" + ClusterLock.APP + ", hashtext('" + EventsCleanup.LOCK + "'))");
+            try (PreparedStatement hold = other.prepareStatement("SELECT pg_advisory_lock(?, hashtext(?))")) {
+                hold.setInt(1, ClusterLock.APP);
+                hold.setString(2, EventsCleanup.LOCK);
+                hold.execute();
+            }
             assertThat(cleanup.run()).isEqualTo(new EventsCleanup.Pass(false, 0, 0));
             assertThat(outboxHas(old)).isTrue();
         }
@@ -165,11 +170,16 @@ class EventsCleanupTest extends IntegrationTest {
         String t = register().tenantId();
         try (Connection c = DriverManager.getConnection(postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword())) {
             c.setAutoCommit(false);   // não confirma: o publicador nem chega a ver
-            try (Statement st = c.createStatement()) {
-                st.execute("INSERT INTO outbox_events (id, tenant_id, type, payload, created_at) VALUES (gen_random_uuid(), '" + t
-                        + "', '" + Messaging.EMAIL + "', '{}', now() - interval '90 days')");
+            try (PreparedStatement insert = c.prepareStatement("INSERT INTO outbox_events (id, tenant_id, type, payload, created_at)"
+                    + " VALUES (gen_random_uuid(), ?::uuid, ?, '{}', now() - interval '90 days')");
+                 Statement st = c.createStatement();
+                 PreparedStatement count = c.prepareStatement("SELECT count(*) FROM outbox_events WHERE tenant_id = ?::uuid AND published_at IS NULL")) {
+                insert.setString(1, t);
+                insert.setString(2, Messaging.EMAIL);
+                insert.executeUpdate();
                 st.execute("SELECT outbox_purge('infinity', 10000)");
-                try (ResultSet rs = st.executeQuery("SELECT count(*) FROM outbox_events WHERE tenant_id = '" + t + "' AND published_at IS NULL")) {
+                count.setString(1, t);
+                try (ResultSet rs = count.executeQuery()) {
                     rs.next();
                     assertThat(rs.getLong(1)).isEqualTo(1);
                 }

@@ -10,7 +10,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.ResultSet;
-import java.sql.Statement;
+import java.sql.PreparedStatement;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -29,24 +29,35 @@ class ClusterLockTest extends IntegrationTest {
         return DriverManager.getConnection(postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword());
     }
 
-    /** Outra instância tenta a mesma trava (de sessão, para ver se está livre) e solta na hora. */
-    static boolean free(Statement st, String name) throws Exception {
-        try (ResultSet rs = st.executeQuery("SELECT pg_try_advisory_lock(" + ClusterLock.APP + ", hashtext('" + name + "'))")) {
-            rs.next();
-            boolean got = rs.getBoolean(1);
-            if (got) st.execute("SELECT pg_advisory_unlock(" + ClusterLock.APP + ", hashtext('" + name + "'))");
-            return got;
+    /** Executa uma função de advisory lock de sessão, na outra conexão, com a chave do Agendaí (ou só o hash). */
+    static boolean call(Connection c, String function, String name, boolean appKey) throws Exception {
+        String sql = appKey ? "SELECT " + function + "(?, hashtext(?))" : "SELECT " + function + "(hashtext(?))";
+        try (PreparedStatement ps = c.prepareStatement(sql)) {
+            int i = 1;
+            if (appKey) ps.setInt(i++, ClusterLock.APP);
+            ps.setString(i, name);
+            try (ResultSet rs = ps.executeQuery()) {
+                rs.next();
+                return !(rs.getObject(1) instanceof Boolean b) || b;   // as de travar sem "try" não devolvem nada
+            }
         }
+    }
+
+    /** Outra instância tenta a mesma trava (de sessão, para ver se está livre) e solta na hora. */
+    static boolean free(Connection c, String name) throws Exception {
+        boolean got = call(c, "pg_try_advisory_lock", name, true);
+        if (got) call(c, "pg_advisory_unlock", name, true);
+        return got;
     }
 
     @Test
     @DisplayName("Outra instância com a trava: quem chega pula; outro nome não é afetado; soltou, pega")
     void exclusive() throws Exception {
-        try (Connection c = other(); Statement st = c.createStatement()) {
-            st.execute("SELECT pg_advisory_lock(" + ClusterLock.APP + ", hashtext('limpeza-teste'))");
+        try (Connection c = other()) {
+            call(c, "pg_advisory_lock", "limpeza-teste", true);
             assertThat(take("limpeza-teste")).isFalse();
             assertThat(take("outro-job")).isTrue();
-            st.execute("SELECT pg_advisory_unlock(" + ClusterLock.APP + ", hashtext('limpeza-teste'))");
+            call(c, "pg_advisory_unlock", "limpeza-teste", true);
         }
         assertThat(take("limpeza-teste")).isTrue();
     }
@@ -54,31 +65,31 @@ class ClusterLockTest extends IntegrationTest {
     @Test
     @DisplayName("Presa à transação: durante ela, outra instância não pega; no commit e no rollback, solta")
     void releasedWithTransaction() throws Exception {
-        try (Connection c = other(); Statement st = c.createStatement()) {
+        try (Connection c = other()) {
             tx.executeWithoutResult(s -> {
                 assertThat(lock.tryLock("job-x")).isTrue();
                 try {
-                    assertThat(free(st, "job-x")).as("durante a transação").isFalse();
+                    assertThat(free(c, "job-x")).as("durante a transação").isFalse();
                 } catch (Exception e) {
                     throw new IllegalStateException(e);
                 }
             });
-            assertThat(free(st, "job-x")).as("depois do commit").isTrue();
+            assertThat(free(c, "job-x")).as("depois do commit").isTrue();
             tx.executeWithoutResult(s -> {
                 lock.tryLock("job-x");
                 s.setRollbackOnly();
             });
-            assertThat(free(st, "job-x")).as("depois do rollback").isTrue();
+            assertThat(free(c, "job-x")).as("depois do rollback").isTrue();
         }
     }
 
     @Test
     @DisplayName("Espaço de chaves próprio: a trava de um número só com o mesmo hash (como a do Flyway) não conflita")
     void ownKeySpace() throws Exception {
-        try (Connection c = other(); Statement st = c.createStatement()) {
-            st.execute("SELECT pg_advisory_lock(hashtext('job-y'))");
+        try (Connection c = other()) {
+            call(c, "pg_advisory_lock", "job-y", false);
             assertThat(take("job-y")).isTrue();
-            st.execute("SELECT pg_advisory_unlock(hashtext('job-y'))");
+            call(c, "pg_advisory_unlock", "job-y", false);
         }
     }
 

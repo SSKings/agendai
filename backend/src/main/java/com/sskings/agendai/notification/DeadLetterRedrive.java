@@ -75,7 +75,7 @@ class DeadLetterRedrive implements ApplicationRunner {
 
     Redriven redrive(int limit) {
         return rabbit.execute(ch -> {
-            long waiting = Math.min(limit, ch.messageCount(Messaging.EMAIL_DLQ));
+            int waiting = (int) Math.min(limit, ch.messageCount(Messaging.EMAIL_DLQ));   // cabe: limit é int
             int moved = 0;
             int discarded = 0;
             while (moved + discarded < waiting) {

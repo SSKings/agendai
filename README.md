@@ -8,8 +8,9 @@ atendimento. Cancelou? A vaga vai sozinha para quem está na lista de espera.
 > isolamento em três camadas (incluindo Row-Level Security), catálogo, equipe por convite, expediente e bloqueios,
 > agendamento sem conflito, página pública com confirmação por código no e-mail, link pessoal do cliente para
 > consultar, cancelar ou remarcar, cache dos horários livres e LGPD (exportar/apagar dados). Da fase 3, já estão na
-> `main` o outbox transacional com RabbitMQ e o worker em processo separado; próximos passos: métricas e reenvio da
-> fila de falhas, lembretes e WhatsApp. Ver [docs/roadmap.md](docs/roadmap.md).
+> `main` o outbox transacional com RabbitMQ, o worker em processo separado (papéis `migrate`, `api` e `worker`) e a
+> operação dos eventos (alertas, reenvio da fila de falhas e limpeza — [docs/operacao.md](docs/operacao.md));
+> próximos passos: lembretes e WhatsApp. Ver [docs/roadmap.md](docs/roadmap.md).
 
 ## Princípios (não negociáveis)
 

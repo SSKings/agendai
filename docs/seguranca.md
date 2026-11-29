@@ -77,9 +77,20 @@ A coluna "Teste" aponta o teste que falha sem o controle (ou a fase em que o con
   DEFINER` que só fazem isso (V11), e nunca os pendentes. O banco garante um piso, seja qual for a data que quem chama
   mandar: nada publicado há menos de 1 dia, nem processado há menos de 10 (mais que 3 h de tentativas + 7 dias da fila
   de falhas) — um bug ou uma injeção de SQL que chame a limpeza com "agora" não apaga a idempotência.
-- Pendente (antes da 3c): papel próprio do worker no banco, com EXECUTE só nas funções dele (`outbox_claim`,
-  `outbox_published`, `outbox_backlog`, `outbox_purge`, `processed_events_purge`, V7, V9) — hoje a API e o worker usam
-  o mesmo usuário, só de DML, e as funções têm EXECUTE público.
+- Papéis no banco por processo (3c1, V12 e `deploy/db-init/01-roles.sh`): dois grupos sem login com nome fixo
+  (`agendai_role_api`, `agendai_role_worker`), porque as migrações não sabem os nomes de login. **Nenhuma função tem
+  EXECUTE público**: a V12 fecha as que existiam, e o db-init retira o EXECUTE padrão de PUBLIC das que o dono criar
+  (global, sem `IN SCHEMA`: com ele o REVOKE não desfaz o padrão embutido). A API executa as do RLS e da página
+  pública; o worker, só as dele (outbox, limpeza, expiração de pendentes, retenção). O worker tem login próprio
+  (`DATABASE_WORKER_USERNAME`) **sem nenhuma tabela de estabelecimento** — só INSERT na `processed_events`, que a API,
+  por sua vez, não lê nem grava. O worker não consulta tabela de estabelecimento; vê só, pelas funções dele, o conteúdo
+  dos avisos pendentes (o e-mail a enviar) e o que a expiração e a retenção alteram. Uma falha na API não apaga a
+  idempotência nem roda a retenção. O db-init recusa nome de grupo como login e tira da API qualquer tabela que uma
+  migração tenha dado ao worker. Em dev e nos testes (um processo), o usuário da aplicação fica nos dois grupos.
+  Testes: `WorkerDatabaseRoleTest` (matriz de funções e tabelas lida do catálogo, por sondas de um grupo só; o banco
+  dos testes nasce com as funções abertas, como um antigo, e quem fecha é a V12), `DbInitRolesTest` (o script de
+  produção de verdade: dev, produção, banco antigo, configuração recusada, função nova fechada) e, no CI de produção,
+  `deploy/check-roles.sql` no banco que passou pelo upgrade.
 - Risco aceito: a senha das definições vai do `rabbitmqctl` ao nó pela distribuição do Erlang, sem TLS, na rede
   interna `data` — o mesmo nível do login AMQP dos serviços.
 - Testes: `OutboxIntegrationTest` (RabbitMQ fora → o aviso sai quando volta; duplicado → um e-mail; evento travado

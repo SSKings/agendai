@@ -38,6 +38,11 @@ jobs:
       # mesmos três usuários do banco da produção (o teste de RLS não provaria nada como superusuário).
       # Inclui o contrato (a API gerada precisa ser igual a docs/openapi.json) e as fronteiras de módulos (ArchUnit).
       # Falha se a cobertura de linhas ou de ramos não for 100% (docs/testes.md).
+      # O Maven Central limita pedidos (429 Too Many Requests já derrubou o CI): baixa dependências e plugins antes, com
+      # até 4 tentativas e espera crescente; o passo seguinte só usa o que já está no cache.
+      - name: Dependências e plugins (com novas tentativas)
+        run: for i in 1 2 3 4; do ./mvnw -q -B dependency:go-offline && exit 0; echo "download falhou (tentativa $i)"; sleep $((i * 20)); done; exit 1
+
       - name: Build, Test and Coverage check (JaCoCo)
         run: ./mvnw -B clean verify
 
@@ -81,6 +86,11 @@ jobs:
         with:
           path: ~/.m2/wrapper
           key: maven-wrapper-${{ hashFiles('backend/.mvn/wrapper/maven-wrapper.properties') }}
+
+      # O Maven Central limita pedidos (429 Too Many Requests já derrubou o CI): baixa dependências e plugins antes, com
+      # até 4 tentativas e espera crescente; o passo seguinte só usa o que já está no cache.
+      - name: Dependências e plugins (com novas tentativas)
+        run: for i in 1 2 3 4; do ./mvnw -q -B dependency:go-offline && exit 0; echo "download falhou (tentativa $i)"; sleep $((i * 20)); done; exit 1
 
       - name: Mutation testing (PIT)
         env:
@@ -164,6 +174,8 @@ jobs:
           DATABASE_MIGRATION_PASSWORD=$(openssl rand -hex 24)
           DATABASE_USERNAME=agendai_app
           DATABASE_PASSWORD=$(openssl rand -hex 24)
+          DATABASE_WORKER_USERNAME=agendai_worker
+          DATABASE_WORKER_PASSWORD=$(openssl rand -hex 24)
           REDIS_PASSWORD=$(openssl rand -hex 24)
           # RABBITMQ_PASSWORD: só a versão da main antes da 3b (passo de upgrade) usa
           RABBITMQ_PASSWORD=$(openssl rand -hex 24)
@@ -222,6 +234,11 @@ jobs:
           compose up -d --build --wait --wait-timeout 300
           users=$(compose exec -T rabbitmq rabbitmqctl -q list_users --no-table-headers | cut -f1)
           [ "$users" = "agendai_worker" ] || { echo "::error::usuários do RabbitMQ: $users"; exit 1; }
+          # papéis do banco depois do upgrade (db-init de novo + V12): deploy/check-roles.sql
+          set -a; . deploy/.env.prod; set +a
+          compose exec -T db psql -v ON_ERROR_STOP=1 -U "$DATABASE_ADMIN_USERNAME" -d "$DATABASE_NAME" \
+            -c "SET agendai.check_app = '$DATABASE_USERNAME'; SET agendai.check_worker = '$DATABASE_WORKER_USERNAME';" \
+            -f - < deploy/check-roles.sql
 
       - name: Teste ponta a ponta (nginx TLS → API → PostgreSQL e Redis)
         run: |

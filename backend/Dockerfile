@@ -4,8 +4,9 @@ FROM eclipse-temurin:17-jdk-alpine@sha256:c4ca466f9ff25bdb4d28ff87199655c027d37b
 WORKDIR /src
 COPY .mvn .mvn
 COPY mvnw pom.xml ./
-# -C: checksum de cada artefato baixado precisa conferir
-RUN ./mvnw -q -B -C dependency:go-offline
+# -C: checksum de cada artefato baixado precisa conferir. O Maven Central limita pedidos (429 Too Many Requests, já
+# derrubou o CI): até 4 tentativas com espera crescente; o que já baixou fica no cache e não é pedido de novo.
+RUN for i in 1 2 3 4; do ./mvnw -q -B -C dependency:go-offline && exit 0; echo "download falhou (tentativa $i)"; sleep $((i * 20)); done; exit 1
 COPY src src
 RUN ./mvnw -q -B -C -DskipTests package && cp target/agendai-*.jar /app.jar
 

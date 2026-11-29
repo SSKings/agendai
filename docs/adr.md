@@ -59,6 +59,13 @@ subida (a API publicando antes de o worker declarar a topologia) e não ganharia
 não sai de qualquer jeito; (2) a API migrando o banco — daria a ela a senha do dono das tabelas e faria o worker
 esperar a API saudável (que depende do SMTP e do Redis); (3) definições com hash da senha carregadas na partida do
 broker — gerar o hash no deploy é mais frágil que deixar o próprio RabbitMQ gerá-lo.
+**Emenda (fase 3c1):** cada processo tem seu usuário no banco, e as permissões das migrações vão para dois grupos de
+nome fixo (`agendai_role_api`, `agendai_role_worker`) — as migrações não sabem os nomes de login, que vêm do ambiente.
+Toda função executa só para quem a usa (nada de EXECUTE público; as do RLS ficam com a API — ADR-006 —, que precisa
+delas para as políticas e para o PostgreSQL embutir as funções nos planos); o worker não tem nenhuma tabela de
+estabelecimento, só as funções `SECURITY DEFINER` dele e INSERT na tabela de idempotência. O que o worker precisar
+ler ou gravar daqui para frente (os lembretes da 3c2) vem por função `SECURITY DEFINER` dele, não por GRANT em tabela. Alternativa descartada: placeholders do Flyway com o
+nome de cada login — amarraria as migrações já aplicadas a nomes que o operador pode trocar.
 **Emenda (fase 3b2):** a operação dos eventos fica no worker: métricas (Micrometer, só no localhost do container) e
 alertas no log em JSON, só na mudança de estado, com o campo `agendai.alert` para um coletor de log disparar — sem
 Prometheus nem painel por enquanto (entram com a nuvem, fase 5). O reenvio da fila de falhas é um comando avulso

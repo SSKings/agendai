@@ -28,7 +28,7 @@
 | Tipo | Ferramenta | O que cobre |
 |---|---|---|
 | Unidade | JUnit, AssertJ | Regras puras: cálculo de horários, política de cancelamento, tokens, senha |
-| Integração | Spring Boot Test + **Testcontainers** (PostgreSQL e Redis **de verdade**; RabbitMQ a partir da fase 3) | Rotas, transações, restrições do banco, RLS, filas — nunca H2 nem mocks de infraestrutura. O banco de teste tem os mesmos três usuários da produção: a API conecta sem privilégio de ignorar o RLS |
+| Integração | Spring Boot Test + **Testcontainers** (PostgreSQL e Redis **de verdade**; RabbitMQ a partir da fase 3) | Rotas, transações, restrições do banco, RLS, filas — nunca H2 nem mocks de infraestrutura. O banco de teste tem os mesmos papéis da produção: a aplicação conecta sem privilégio de ignorar o RLS, e sondas de um grupo só (`agendai_api_probe`, `agendai_worker_probe`) provam o que cada processo pode (`WorkerDatabaseRoleTest`, matriz lida do catálogo; o script de produção roda de verdade em `DbInitRolesTest`) |
 | Concorrência | Threads/`CompletableFuture` contra o banco real | 100 pedidos simultâneos no mesmo horário → exatamente 1 agendamento |
 | Resiliência | Testcontainers (pausar/derrubar o RabbitMQ ou o Redis) | Outbox não perde evento; worker idempotente; Redis fora → a API degrada sem quebrar o agendamento |
 | Isolamento | Teste que percorre todas as rotas | Nenhuma rota devolve ou altera dado de outro estabelecimento |

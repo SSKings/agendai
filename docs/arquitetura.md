@@ -116,7 +116,7 @@ A mesma imagem roda em três papéis (perfis do Spring; em dev e nos testes, sem
 | `migrate` | aplica as migrações (Flyway, dono das tabelas) e sai | HTTP, RabbitMQ, componentes de fundo |
 | `redrive` | comando avulso: devolve a fila de falhas e sai (ambiente do worker) | HTTP, consumir, outbox, jobs, migrar |
 | `api` | HTTP (atrás do nginx); grava o outbox na transação | falar com o RabbitMQ (autoconfiguração excluída), jobs, migrar |
-| `worker` | publica o outbox, consome as filas, declara a topologia, jobs (expiração de pendentes, retenção, vigia dos eventos, limpeza) | HTTP da API (`server.port=-1`; health na 8081 só no localhost), migrar |
+| `worker` | publica o outbox, consome as filas, declara a topologia, jobs (expiração de pendentes, retenção, vigia dos eventos, limpeza) | HTTP da API (`server.port=-1`; health na 8081 só no localhost), migrar, consultar tabela de estabelecimento (usuário próprio no banco, só as funções dele — 3c1) |
 
 Cada componente de fundo liga por propriedade (`agendai.outbox.enabled`, `agendai.worker.enabled`,
 `agendai.jobs.enabled`), e os perfis (`application-{migrate,api,worker}.yml`) só as combinam. Ordem de subida: banco
@@ -142,7 +142,7 @@ com `FOR UPDATE SKIP LOCKED`, numa função como a `outbox_claim`, e marcado na 
 linhas e nenhuma é feita duas vezes. Tarefa **única** (uma passada de limpeza) usa a `ClusterLock` (advisory lock do
 PostgreSQL preso à transação; quem não pega pula a passada). Nada de Redis para isso: o worker nem o recebe.
 
-Lembretes (24 h e 2 h antes, 3c): agendados no banco; o job reivindica os que venceram com `SKIP LOCKED` e grava o
+Lembretes (24 h e 2 h antes, 3c2): agendados no banco; o job reivindica os que venceram com `SKIP LOCKED` e grava o
 evento no outbox na mesma transação, com uma restrição única por (agendamento, tipo) — cada lembrete uma vez, com
 qualquer número de réplicas.
 

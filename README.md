@@ -54,7 +54,11 @@ Pilha de produção (nginx com TLS, backend em três papéis — migrate, API e 
 **Atualizando um banco que já existe** (produção ou o volume de dev): o PostgreSQL só roda `deploy/db-init` com o
 volume vazio, e algumas migrações dependem do que esses scripts criam (papéis, extensões como `btree_gist`). Antes de
 subir a versão nova (o serviço `migrate` aplica as migrações), rode-os de novo — são idempotentes, e é o que o CI faz
-no teste de upgrade:
+no teste de upgrade. Vindo de antes da 3c1, ponha antes no `.env.prod` o usuário próprio do worker
+(`DATABASE_WORKER_USERNAME`, `DATABASE_WORKER_PASSWORD`) — o compose recusa subir sem ele. Entre o db-init e o worker
+novo subir, o worker antigo pode falhar ao publicar ou enviar (o banco já não o deixa): é passageiro, nada se perde (os
+e-mails voltam pela fila de espera e o outbox espera). Trocou o nome do worker? Apague o login antigo
+(`DROP ROLE <antigo>`). Depois, `deploy/check-roles.sql` confere os papéis (o CI roda):
 
 ```bash
 docker compose -f deploy/docker-compose.prod.yml --env-file deploy/.env.prod up -d --wait db

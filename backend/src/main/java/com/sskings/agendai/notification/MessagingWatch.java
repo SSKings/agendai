@@ -49,7 +49,8 @@ import java.util.concurrent.atomic.AtomicLong;
 public class MessagingWatch {
 
     static final long UNREACHABLE = -2;
-    static final List<String> QUEUES = List.of(Messaging.EMAIL_QUEUE, Messaging.EMAIL_WAIT, Messaging.EMAIL_DLQ, Messaging.UNROUTED);
+    static final List<String> QUEUES = List.of(Messaging.EMAIL_QUEUE, Messaging.REMINDER_QUEUE, Messaging.EMAIL_WAIT,
+            Messaging.EMAIL_DLQ, Messaging.UNROUTED);
 
     /** O que a passada viu. {@code alerts}: os alertas ativos depois dela. */
     public record Status(long pending, Duration oldestAge, Map<String, Long> queues, Set<String> alerts) {}

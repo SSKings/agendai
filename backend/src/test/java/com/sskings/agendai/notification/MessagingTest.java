@@ -45,6 +45,14 @@ class MessagingTest {
     @Test
     @DisplayName("E-mails: fila quorum ligada pelo tipo do evento; espera devolve pelo exchange; falhas guardadas 7 dias")
     void email() {
+        Queue reminders = m.reminderQueue();
+        assertThat(reminders.getName()).isEqualTo(Messaging.REMINDER_QUEUE);
+        assertThat(reminders.isDurable()).isTrue();
+        assertThat(reminders.getArguments()).containsEntry("x-queue-type", "quorum");
+        Binding rb = m.reminderBinding(reminders, m.events());
+        assertThat(rb.getDestination()).isEqualTo(Messaging.REMINDER_QUEUE);
+        assertThat(rb.getExchange()).isEqualTo(Messaging.EXCHANGE);
+        assertThat(rb.getRoutingKey()).isEqualTo(Messaging.REMINDER);
         Queue q = m.emailQueue();
         assertThat(q.getName()).isEqualTo(Messaging.EMAIL_QUEUE);
         assertThat(q.isDurable()).isTrue();

@@ -99,7 +99,8 @@ class DbInitRolesTest {
     void upgradesLegacyGrants() throws Exception {
         sql("agendai_owner", "CREATE TABLE public.legada (id int); GRANT SELECT, INSERT ON public.legada TO agendai_app; "
                 + "CREATE TABLE public.so_worker (id int); GRANT INSERT ON public.so_worker TO agendai_role_worker; "
-                + "GRANT ALL ON public.so_worker TO agendai_app");
+                + "GRANT ALL ON public.so_worker TO agendai_app; "
+                + "CREATE TABLE public.so_dono (id int); REVOKE ALL ON public.so_dono FROM agendai_role_api");   // como a V13
         Container.ExecResult r = roles("DATABASE_WORKER_USERNAME=agendai_worker", "DATABASE_WORKER_PASSWORD=worker-pw");
         assertThat(r.getExitCode()).as(r.getStderr()).isZero();
         assertThat(sql("SELECT has_table_privilege('agendai_app', 'public.legada', 'DELETE')")).as("pelo grupo").isEqualTo("t");
@@ -107,6 +108,8 @@ class DbInitRolesTest {
                 + "AND a.grantee = 'agendai_app'::regrole::oid")).as("nada direto no login").isEqualTo("0");
         assertThat(sql("SELECT has_table_privilege('agendai_app', 'public.so_worker', 'SELECT')")).isEqualTo("f");
         assertThat(sql("SELECT has_table_privilege('agendai_worker', 'public.so_worker', 'INSERT')")).isEqualTo("t");
+        assertThat(sql("SELECT has_table_privilege('agendai_app', 'public.so_dono', 'SELECT')"))
+                .as("tabela só do dono (como reminders_sent) não ganha a API ao rodar de novo").isEqualTo("f");
         assertThat(sql("SELECT count(*) FROM pg_default_acl d, aclexplode(d.defaclacl) a "
                 + "WHERE a.grantee = 'agendai_app'::regrole::oid")).as("privilégios padrão antigos saíram").isEqualTo("0");
     }

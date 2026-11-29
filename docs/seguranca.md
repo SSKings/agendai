@@ -87,6 +87,20 @@ A coluna "Teste" aponta o teste que falha sem o controle (ou a fase em que o con
   dos avisos pendentes (o e-mail a enviar) e o que a expiração e a retenção alteram. Uma falha na API não apaga a
   idempotência nem roda a retenção. O db-init recusa nome de grupo como login e tira da API qualquer tabela que uma
   migração tenha dado ao worker. Em dev e nos testes (um processo), o usuário da aplicação fica nos dois grupos.
+  Lembretes (3c2, V13): o worker lê, por `reminders_claim`, só o nome e o e-mail do cliente e o horário, serviço e
+  profissional dos confirmados que entraram na janela — com o relógio do banco: quem chama não escolhe a hora (senão
+  o login do worker leria os contatos de agendamentos de qualquer época, e um relógio adiantado suprimiria lembretes).
+  Grava o aviso por `outbox_enqueue`: só o tipo de lembrete e só um e-mail de texto (exatamente `to`, `subject`,
+  `text`, até 16 KB). **Só e-mail verificado recebe lembrete**: o de quem confirmou o código pela página ou, pelo
+  painel, o do cadastro que já confirmou um código no mesmo estabelecimento. E-mail só digitado pela equipe, ou
+  deixado no cadastro por uma reserva nunca confirmada (alguém com o telefone da vítima e o próprio e-mail), não
+  recebe nada — senão os lembretes de outra pessoa iriam para ele, e o painel viraria um disparador de e-mail para
+  endereços de terceiros com conteúdo escolhido pelo estabelecimento. O registro do que foi lembrado (`reminders_sent`) é só do dono, sai 7 dias depois do atendimento, e o db-init
+  não o devolve à API ao rodar de novo (passa ao grupo só o que o login da API já tinha). O lembrete não leva o link
+  pessoal (o token não fica guardado em claro). Risco aceito: cancelado no instante em que o lembrete foi
+  reivindicado (o cancelamento espera a transação do worker) ou entre o outbox e o envio, o lembrete ainda sai — o
+  aviso de cancelamento chega logo depois. Pendente (3d): descadastro dos lembretes (token próprio por cliente) e
+  `List-Unsubscribe`.
   Testes: `WorkerDatabaseRoleTest` (matriz de funções e tabelas lida do catálogo, por sondas de um grupo só; o banco
   dos testes nasce com as funções abertas, como um antigo, e quem fecha é a V12), `DbInitRolesTest` (o script de
   produção de verdade: dev, produção, banco antigo, configuração recusada, função nova fechada) e, no CI de produção,

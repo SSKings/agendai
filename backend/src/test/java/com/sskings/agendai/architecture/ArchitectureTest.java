@@ -114,6 +114,15 @@ class ArchitectureTest {
     }
 
     @Test
+    @DisplayName("Lembrete no outbox só pelo job de lembretes (booking): fora do worker a função nem é executável")
+    void remindersOnlyFromBooking() {
+        noClasses().that().resideOutsideOfPackages("..booking..", "..notification..")
+                .should().callMethod(com.sskings.agendai.notification.Outbox.class, "reminderFromJob",
+                        java.util.UUID.class, String.class, String.class, String.class)
+                .check(APP);
+    }
+
+    @Test
     @DisplayName("RabbitMQ só pelo módulo de notificação: os outros mandam eventos pelo outbox, na transação (ADR-003)")
     void messagingOnlyThroughOutbox() {
         noClasses().that().resideOutsideOfPackages("..notification..")

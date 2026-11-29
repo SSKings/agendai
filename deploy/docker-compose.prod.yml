@@ -200,7 +200,7 @@ services:
       # papel próprio no banco (3c1): só as funções dele e a idempotência, nenhuma tabela de estabelecimento
       DATABASE_USERNAME: ${DATABASE_WORKER_USERNAME:?}
       DATABASE_PASSWORD: ${DATABASE_WORKER_PASSWORD:?}
-      DATABASE_POOL_SIZE: ${WORKER_DATABASE_POOL_SIZE:-7}   # 2 consumidores + outbox + 4 jobs (expiração, retenção, vigia, limpeza)
+      DATABASE_POOL_SIZE: ${WORKER_DATABASE_POOL_SIZE:-8}   # 2 consumidores + outbox + 5 jobs (expiração, retenção, vigia, limpeza, lembretes)
       RABBITMQ_HOST: rabbitmq
       RABBITMQ_USERNAME: agendai_worker
       RABBITMQ_PASSWORD: ${RABBITMQ_WORKER_PASSWORD:?}

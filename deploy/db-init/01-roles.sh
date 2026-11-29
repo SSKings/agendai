@@ -68,15 +68,22 @@ REVOKE ALL ON SCHEMA public FROM PUBLIC;
 ALTER SCHEMA public OWNER TO :"owner";
 GRANT USAGE ON SCHEMA public TO agendai_role_api, agendai_role_worker;
 
--- tabelas e sequências que já existem (banco antigo) passam para o dono; a API recebe só DML
+-- tabelas e sequências que já existem (banco antigo) passam para o dono
 SELECT format('ALTER TABLE public.%I OWNER TO %I', tablename, :'owner') FROM pg_tables WHERE schemaname = 'public' \gexec
 SELECT format('ALTER SEQUENCE public.%I OWNER TO %I', sequencename, :'owner') FROM pg_sequences
  WHERE schemaname = 'public' AND NOT EXISTS (
    SELECT 1 FROM pg_depend d JOIN pg_class c ON c.oid = d.objid
     WHERE c.relname = sequencename AND d.deptype IN ('a', 'i')) \gexec
-GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO agendai_role_api;
-GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO agendai_role_api;
--- até a 3b2 a DML ia direto para o login da API: agora vem só do grupo
+-- até a 3b2 a DML ia direto para o login da API: passa para o grupo (só onde o login tinha — tabela que as migrações
+-- deixaram só para o dono, como reminders_sent, continua sem a API) e sai do login
+SELECT format('GRANT SELECT, INSERT, UPDATE, DELETE ON public.%I TO agendai_role_api', c.relname)
+  FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+ WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p')
+   AND EXISTS (SELECT 1 FROM aclexplode(c.relacl) a WHERE a.grantee = :'app'::regrole::oid) \gexec
+SELECT format('GRANT USAGE, SELECT ON SEQUENCE public.%I TO agendai_role_api', c.relname)
+  FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+ WHERE n.nspname = 'public' AND c.relkind = 'S'
+   AND EXISTS (SELECT 1 FROM aclexplode(c.relacl) a WHERE a.grantee = :'app'::regrole::oid) \gexec
 REVOKE ALL ON ALL TABLES IN SCHEMA public FROM :"app";
 REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM :"app";
 -- histórico de migrações: só o dono (banco antigo; num banco novo o Flyway cria a tabela depois, ver README)

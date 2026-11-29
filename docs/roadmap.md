@@ -8,7 +8,7 @@ desempenho da fase medidas. Nenhuma fase começa antes de a anterior estar merge
 | 0 — Fundação | Base do projeto e rede de proteção no CI | concluída (PR #1) |
 | 1 — Agenda | Serviços, profissionais, expediente, horários livres, agendamento sem conflito | concluída (PRs #6–#10) |
 | 2 — Agendamento público | Link público, reserva temporária, confirmação por código, cancelar/remarcar | concluída (PRs #11–#14) |
-| 3 — Eventos e notificações | Outbox, RabbitMQ, worker, lembretes | em andamento: 3a, 3b1 e 3b2 concluídas (PRs #15, #16, #18); próxima: 3c1 papel do worker no banco, 3c2 lembretes |
+| 3 — Eventos e notificações | Outbox, RabbitMQ, worker, lembretes | em andamento: 3a, 3b1 e 3b2 concluídas (PRs #15, #16, #18); 3c1 papel do worker no banco e 3c2 lembretes em PR; depois, 3d WhatsApp |
 | 4 — Lista de espera e indicadores | Oferta de vaga, política de cancelamento, faltas, painel | |
 | 5 — Nuvem | Terraform na AWS, deploy contínuo, demo pública | |
 
@@ -76,12 +76,12 @@ falhas (os avisos ao cliente deixam de ser "melhor esforço"); **3b1** worker co
 `api` e `worker`, a mesma imagem; só o worker fala com o RabbitMQ, com o mínimo de permissão); **3b2** métricas e alerta (outbox
 parado, fila de falhas, não roteados), reenvio da fila de falhas e limpeza de `outbox_events`/`processed_events` (com
 trava distribuída) — roteiro em [operacao.md](operacao.md); **3c1** papel próprio do worker no banco (EXECUTE só nas funções dele, nenhuma tabela de estabelecimento); **3c2**
-lembretes 24 h e 2 h antes; **3d** WhatsApp
-(canal opcional).
+lembretes 24 h e 2 h antes (fila própria; só e-mail verificado); **3d** WhatsApp (canal opcional, com o contrato do
+evento decidido em ADR) e descadastro dos lembretes.
 
 - Outbox na transação do agendamento; publicador com `SKIP LOCKED` e *publisher confirms*.
 - Worker de notificações separado: e-mail, idempotência, novas tentativas, fila de falhas, alerta.
-- Lembretes 24 h e 2 h antes, com job de trava distribuída; WhatsApp (API oficial) como canal opcional.
+- Lembretes 24 h e 2 h antes, reivindicados por linha (`SKIP LOCKED`); WhatsApp (API oficial) como canal opcional.
 
 **Testes-chave:** RabbitMQ fora durante o agendamento → o aviso sai quando ele volta; evento entregue duas vezes →
 um e-mail só; várias instâncias → cada lembrete uma vez. **Desempenho:** evento → envio < 30 s.

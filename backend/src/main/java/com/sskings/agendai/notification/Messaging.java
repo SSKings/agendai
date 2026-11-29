@@ -35,6 +35,9 @@ public class Messaging {
     public static final String EMAIL_QUEUE = "agendai.notifications.email";
     public static final String EMAIL_WAIT = "agendai.notifications.email.wait";
     public static final String EMAIL_DLQ = "agendai.notifications.email.dlq";
+    /** Lembretes (3c2): o mesmo e-mail de texto, numa fila própria — um pico não atrasa confirmação e cancelamento. */
+    public static final String REMINDER = "notification.reminder.v1";
+    public static final String REMINDER_QUEUE = "agendai.notifications.reminders";
     static final long PARKED_TTL_MS = Duration.ofDays(7).toMillis();
     static final int PARKED_MAX = 10_000;
 
@@ -66,6 +69,16 @@ public class Messaging {
     @Bean
     Binding emailBinding(Queue emailQueue, TopicExchange events) {
         return BindingBuilder.bind(emailQueue).to(events).with(EMAIL);
+    }
+
+    @Bean
+    Queue reminderQueue() {
+        return QueueBuilder.durable(REMINDER_QUEUE).quorum().build();
+    }
+
+    @Bean
+    Binding reminderBinding(Queue reminderQueue, TopicExchange events) {
+        return BindingBuilder.bind(reminderQueue).to(events).with(REMINDER);
     }
 
     /** Espera antes da nova tentativa: vencido o prazo, volta à fila dos e-mails (pelo exchange dos eventos). */

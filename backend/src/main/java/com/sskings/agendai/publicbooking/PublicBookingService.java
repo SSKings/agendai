@@ -200,7 +200,7 @@ public class PublicBookingService {
 
     /** O token vai no fragmento (#): o navegador não o manda ao servidor nem o põe no Referer. */
     private String manageLink(String slug, String token) {
-        return publicUrl.replaceAll("/+$", "") + "/agendar/" + slug + "/gerenciar#" + token;
+        return com.sskings.agendai.common.PublicLinks.page(publicUrl, slug, "gerenciar", token);
     }
 
     /**

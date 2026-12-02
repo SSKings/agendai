@@ -14,6 +14,7 @@ import { PolicyPage } from './pages/PolicyPage'
 import { PublicBookingPage } from './pages/PublicBookingPage'
 import { LoginPage } from './pages/LoginPage'
 import { RegisterPage } from './pages/RegisterPage'
+import { RemindersPage } from './pages/RemindersPage'
 import { ServicesPage } from './pages/ServicesPage'
 import { TeamPage } from './pages/TeamPage'
 import { TenantLayout } from './pages/TenantLayout'
@@ -34,6 +35,7 @@ export function App() {
       {/* página do cliente: fora do AuthProvider — não tenta renovar sessão da equipe (nem gasta o limite de login do IP) */}
       <Route path="/agendar/:slug" element={<PublicBookingPage />} />
       <Route path="/agendar/:slug/gerenciar" element={<ManageBookingPage />} />
+      <Route path="/agendar/:slug/lembretes" element={<RemindersPage />} />
       <Route path="*" element={<AuthProvider><StaffRoutes /></AuthProvider>} />
     </Routes>
   )

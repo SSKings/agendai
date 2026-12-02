@@ -147,7 +147,12 @@ class RemindersTest extends IntegrationTest {
         reminders.run();
         reminders.run();
         assertThat(mail.awaitTextTo(to, "Lembrete do seu agendamento")).contains("Olá, Carla Dias!").contains("Corte com João")
-                .contains("link pessoal");
+                .contains("link pessoal").contains("Não quer mais lembretes de Barbearia").contains("/lembretes#");
+        java.util.regex.Matcher url = java.util.regex.Pattern.compile("http\\S+/lembretes#[0-9a-f]{64}")
+                .matcher(mail.awaitTextTo(to, "Lembrete do seu agendamento"));
+        assertThat(url.find()).isTrue();
+        assertThat(mail.headerTo(to, "Lembrete do seu agendamento", "List-Unsubscribe")).as("o mesmo link do texto")
+                .isEqualTo("<" + url.group() + ">");
         assertThat(queued(s)).as("um aviso no outbox, não dois").isEqualTo(1);
         startsIn(b, Duration.ofMinutes(119));
         reminders.run();
@@ -291,7 +296,7 @@ class RemindersTest extends IntegrationTest {
             startsIn(b, Duration.ofHours(20 + i));
             all.add(b);
         }
-        Reminders tiny = new Reminders(tx, outbox, lock, clock, 1, 10);
+        Reminders tiny = new Reminders(tx, outbox, lock, clock, 1, 10, "https://agendai.app");
         ReflectionTestUtils.setField(tiny, "em", em);
         tiny.run();
         for (Booked b : all) assertThat(sent(b, "24h")).as(b.id()).isEqualTo(1);
@@ -328,8 +333,8 @@ class RemindersTest extends IntegrationTest {
         publicAttempt(s, b, to, "CONFIRMED");
         startsIn(b, Duration.ofHours(20));
         Outbox broken = mock(Outbox.class);
-        doThrow(new IllegalStateException("outbox fora")).when(broken).reminderFromJob(any(), any(), any(), any());
-        Reminders failing = new Reminders(tx, broken, lock, clock, 500, 1);
+        doThrow(new IllegalStateException("outbox fora")).when(broken).reminderFromJob(any(), any(), any(), any(), any());
+        Reminders failing = new Reminders(tx, broken, lock, clock, 500, 1, "https://agendai.app");
         ReflectionTestUtils.setField(failing, "em", em);
         assertThatThrownBy(failing::run).isInstanceOf(IllegalStateException.class);
         assertThat(sent(b, "24h")).isZero();
@@ -350,7 +355,7 @@ class RemindersTest extends IntegrationTest {
             startsIn(b, Duration.ofHours(18).plusMinutes(40L * i));
             all.add(b);
         }
-        Reminders one = new Reminders(tx, outbox, lock, clock, 1, 50);   // lotes de 1: as instâncias se intercalam
+        Reminders one = new Reminders(tx, outbox, lock, clock, 1, 50, "https://agendai.app");   // lotes de 1: as instâncias se intercalam
         ReflectionTestUtils.setField(one, "em", em);
         ExecutorService pool = Executors.newFixedThreadPool(4);
         try {
@@ -361,6 +366,64 @@ class RemindersTest extends IntegrationTest {
         }
         for (Booked b : all) assertThat(sent(b, "24h")).isEqualTo(1);
         assertThat(queued(s)).as("cinco lembretes, cinco avisos").isEqualTo(5);
+    }
+
+    @Test
+    @DisplayName("Descadastrado deste estabelecimento: marcado e sem aviso (outra caixa no e-mail conta igual); o de outro estabelecimento não pesa")
+    void optedOutGetsNothing() throws Exception {
+        Shop s = shop();
+        String to = email();
+        Booked b = book(s, to);
+        publicAttempt(s, b, to, "CONFIRMED");
+        Shop other = shop();
+        String to2 = email();
+        Booked b2 = book(other, to2);
+        publicAttempt(other, b2, to2, "CONFIRMED");
+        ownerSql("INSERT INTO reminder_opt_outs (tenant_id, channel, address_hash, created_at) VALUES (?::uuid, 'email', reminder_address_hash(?), now())",
+                s.tenantId(), "  " + to.toUpperCase() + " ");
+        ownerSql("INSERT INTO reminder_opt_outs (tenant_id, channel, address_hash, created_at) VALUES (?::uuid, 'email', reminder_address_hash(?), now())",
+                s.tenantId(), to2);
+        String other2 = email();
+        Booked stays = book(s, other2);
+        publicAttempt(s, stays, other2, "CONFIRMED");
+        startsIn(b, Duration.ofHours(20));
+        startsIn(b2, Duration.ofHours(21));
+        startsIn(stays, Duration.ofHours(22));
+        reminders.run();
+        assertThat(sent(b, "24h")).isEqualTo(1);
+        assertThat(queued(s)).as("o descadastrado não; o outro cliente do mesmo estabelecimento, sim").isEqualTo(1);
+        assertThat(mail.awaitTextTo(other2, "Lembrete do seu agendamento")).isNotNull();
+        assertThat(queued(other)).as("o descadastro é por estabelecimento").isEqualTo(1);
+        assertThat(ownerCount("SELECT count(*) FROM reminder_links WHERE tenant_id = ?::uuid", s.tenantId()))
+                .as("link só para quem recebe").isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("O link do e-mail descadastra pela página: o de 2 h não sai mais; desfeito, volta")
+    void emailLinkWorks() throws Exception {
+        Shop s = shop();
+        String to = email();
+        Booked b = book(s, to);
+        publicAttempt(s, b, to, "CONFIRMED");
+        startsIn(b, Duration.ofHours(20));
+        reminders.run();
+        String text = mail.awaitTextTo(to, "Lembrete do seu agendamento");
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("/agendar/([^/]+)/lembretes#([0-9a-f]{64})").matcher(text);
+        assertThat(m.find()).as(text).isTrue();
+        MockHttpServletResponse out = call(post("/api/public/" + m.group(1) + "/reminders/opt-out"), null, Map.of("token", m.group(2)));
+        assertThat(out.getStatus()).as(out.getContentAsString()).isEqualTo(200);
+        assertThat(body(out).get("optedOut").asBoolean()).isTrue();
+        startsIn(b, Duration.ofMinutes(100));
+        reminders.run();
+        assertThat(sent(b, "2h")).isEqualTo(1);
+        assertThat(queued(s)).as("só o de 24 h, de antes do descadastro").isEqualTo(1);
+        MockHttpServletResponse back = call(post("/api/public/" + m.group(1) + "/reminders/opt-in"), null, Map.of("token", m.group(2)));
+        assertThat(back.getStatus()).isEqualTo(200);
+        assertThat(body(back).get("optedOut").asBoolean()).isFalse();
+        assertThat(ownerCount("SELECT count(*) FROM reminder_opt_outs WHERE tenant_id = ?::uuid", s.tenantId())).isZero();
+        startsIn(b, Duration.ofHours(21));   // outro horário: outro lembrete
+        reminders.run();
+        assertThat(queued(s)).as("desfeito: volta a receber").isEqualTo(2);
     }
 
     @Test
@@ -380,15 +443,24 @@ class RemindersTest extends IntegrationTest {
                 {reminder, "{\"to\": 1, \"subject\": \"s\", \"text\": \"t\"}", "conteúdo do evento inválido"},
                 {reminder, "{\"to\": \"a@b.c\", \"subject\": 1, \"text\": \"t\"}", "conteúdo do evento inválido"},
                 {reminder, "{\"to\": \"a@b.c\", \"subject\": \"s\", \"text\": 1}", "conteúdo do evento inválido"},
-                {reminder, "{\"to\": \"a@b.c\", \"subject\": \"s\", \"text\": \"" + "x".repeat(20000) + "\"}", "conteúdo do evento inválido"}}) {
+                {reminder, "{\"to\": \"a@b.c\", \"subject\": \"s\", \"text\": \"" + "x".repeat(20000) + "\"}", "conteúdo do evento inválido"},
+                {reminder, "{\"to\": \"a@b.c\", \"subject\": \"s\", \"text\": \"t\", \"unsubscribe\": \"javascript:alert(1)\"}", "conteúdo do evento inválido"},
+                {reminder, "{\"to\": \"a@b.c\", \"subject\": \"s\", \"text\": \"t\", \"unsubscribe\": 1}", "conteúdo do evento inválido"},
+                {reminder, "{\"to\": \"a@b.c\", \"subject\": \"s\", \"text\": \"t\", \"unsubscribe\": null}", "conteúdo do evento inválido"},
+                {reminder, "{\"to\": \"a@b.c\", \"subject\": \"s\", \"text\": \"t\", \"unsubscribe\": \"https://a/x\\r\\nBcc: e@x\"}", "conteúdo do evento inválido"},
+                {reminder, "{\"to\": \"a@b.c\", \"subject\": \"s\", \"text\": \"t\", \"unsubscribe\": \"https://a/x <y>\"}", "conteúdo do evento inválido"}}) {
             assertThatThrownBy(() -> ownerCount("SELECT count(*) FROM outbox_enqueue(?::uuid, ?::varchar, ?::jsonb, now())",
                     s.tenantId(), bad[0], bad[1])).as(bad[0] + " " + bad[1]).hasMessageContaining(bad[2]);
         }
+        assertThat(ownerCount("SELECT count(*) FROM outbox_enqueue(?::uuid, ?::varchar, ?::jsonb, now())", s.tenantId(), reminder, ok))
+                .as("sem link de descadastro também vale").isEqualTo(1);
         String to = email();
-        UUID event = tx.execute(st -> outbox.reminderFromJob(UUID.fromString(s.tenantId()), to, "Assunto", "Texto"));
+        UUID event = tx.execute(st -> outbox.reminderFromJob(UUID.fromString(s.tenantId()), to, "Assunto", "Texto",
+                "https://agendai.app/agendar/x/lembretes#t"));
         assertThat(ownerCount("SELECT count(*) FROM outbox_events WHERE id = ?::uuid AND tenant_id = ?::uuid AND type = ? AND created_at <= now()",
                 String.valueOf(event), s.tenantId(), Messaging.REMINDER)).as("devolve o id do evento gravado").isEqualTo(1);
         assertThat(mail.awaitTextTo(to, "Assunto")).as("pela fila dos lembretes até o e-mail").contains("Texto");
+        assertThat(mail.headerTo(to, "Assunto", "List-Unsubscribe")).isEqualTo("<https://agendai.app/agendar/x/lembretes#t>");
         Booked b = book(s, email());
         ownerSql("INSERT INTO reminders_sent (booking_id, kind, starts_at, sent_at) VALUES (?::uuid, '24h', now() - interval '8 days', now())", b.id());
         ownerSql("INSERT INTO reminders_sent (booking_id, kind, starts_at, sent_at) VALUES (?::uuid, '2h', now() - interval '6 days', now())", b.id());

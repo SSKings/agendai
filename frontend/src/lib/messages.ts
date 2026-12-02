@@ -21,6 +21,7 @@ const MESSAGES: Record<string, string> = {
   'Booking expired': 'O prazo para confirmar acabou e o horário foi liberado. Escolha de novo.',
   'Too many attempts': 'Muitas tentativas erradas: o horário foi liberado. Escolha de novo.',
   'Email unavailable, try again': 'Não conseguimos enviar o e-mail agora. Tente de novo em instantes.',
+  'Link not found': 'Link inválido ou vencido. Use o link do lembrete mais recente.',
   'Too late to change': 'O prazo para cancelar ou remarcar por aqui acabou. Fale com o estabelecimento.',
   'Reschedule keeps the service': 'Para trocar de serviço, cancele e agende de novo.',
   'Customer has upcoming bookings': 'Este cliente tem agendamento por acontecer: cancele antes de apagar os dados.',

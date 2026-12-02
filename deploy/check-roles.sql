@@ -28,6 +28,11 @@ BEGIN
     IF has_table_privilege(app, 'public.processed_events', 'SELECT,INSERT,UPDATE,DELETE,TRUNCATE') THEN
         RAISE EXCEPTION 'a API mexe na idempotência do worker';
     END IF;
+    IF to_regclass('public.reminder_opt_outs') IS NOT NULL
+       AND (has_table_privilege(app, 'public.reminder_opt_outs', 'SELECT,INSERT,UPDATE,DELETE,TRUNCATE')
+            OR has_table_privilege(app, 'public.reminder_links', 'SELECT,INSERT,UPDATE,DELETE,TRUNCATE')) THEN
+        RAISE EXCEPTION 'a API mexe direto no descadastro dos lembretes (só pela função)';
+    END IF;
     IF to_regclass('public.reminders_sent') IS NOT NULL
        AND has_table_privilege(app, 'public.reminders_sent', 'SELECT,INSERT,UPDATE,DELETE,TRUNCATE') THEN
         RAISE EXCEPTION 'a API mexe no registro dos lembretes';
@@ -37,7 +42,10 @@ BEGIN
            AND (has_function_privilege(app, 'reminders_claim(integer)', 'EXECUTE')
                 OR has_function_privilege(app, 'outbox_enqueue(uuid, varchar, jsonb, timestamptz)', 'EXECUTE')
                 OR has_function_privilege(app, 'reminders_purge(timestamptz, integer)', 'EXECUTE')))
-       OR has_function_privilege(worker, 'tenant_by_slug(text)', 'EXECUTE') THEN
+       OR has_function_privilege(worker, 'tenant_by_slug(text)', 'EXECUTE')
+       OR (to_regprocedure('reminder_link(uuid, varchar)') IS NOT NULL
+           AND (has_function_privilege(app, 'reminder_link(uuid, varchar)', 'EXECUTE')
+                OR has_function_privilege(worker, 'reminder_opt_out(uuid, text, boolean)', 'EXECUTE'))) THEN
         RAISE EXCEPTION 'função do papel errado executável';
     END IF;
     RAISE NOTICE 'papéis do banco conferidos: API=%, worker=%', app, worker;

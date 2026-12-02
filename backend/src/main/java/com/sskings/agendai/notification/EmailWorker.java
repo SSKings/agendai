@@ -36,6 +36,8 @@ public class EmailWorker {
 
     static final String CONSUMER = "email";
     static final String ATTEMPT = "x-agendai-attempt";
+    /** Link de descadastro aceito no cabeçalho: http(s), sem espaço, quebra de linha nem {@code < >} (como no banco, V14). */
+    static final java.util.regex.Pattern LINK = java.util.regex.Pattern.compile("https?://[^\\s<>]+");
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
     @PersistenceContext
@@ -56,10 +58,17 @@ public class EmailWorker {
         this.maxAttempts = maxAttempts;
     }
 
-    record Email(UUID id, String to, String subject, String text) {
+    /** {@code unsubscribe}: o link de descadastro (só os lembretes têm); vira o cabeçalho List-Unsubscribe. */
+    record Email(UUID id, String to, String subject, String text, String unsubscribe) {
         static Email of(Message m) {
             JsonNode n = JSON.readTree(m.getBody());
-            return new Email(UUID.fromString(m.getMessageProperties().getMessageId()), text(n, "to"), text(n, "subject"), text(n, "text"));
+            JsonNode u = n.get("unsubscribe");
+            String unsubscribe = u == null || u.isNull() ? null : text(n, "unsubscribe");
+            if (unsubscribe != null && !LINK.matcher(unsubscribe).matches()) {   // nada que injete cabeçalho no e-mail
+                throw new IllegalArgumentException("Descadastro sem http(s)");
+            }
+            return new Email(UUID.fromString(m.getMessageProperties().getMessageId()), text(n, "to"), text(n, "subject"), text(n, "text"),
+                    unsubscribe);
         }
 
         private static String text(JsonNode n, String field) {
@@ -112,7 +121,7 @@ public class EmailWorker {
             log.info("Evento {} já processado: ignorado", email.id());
             return;
         }
-        mailer.send(email.to(), email.subject(), email.text());
+        mailer.send(email.to(), email.subject(), email.text(), email.unsubscribe());
     }
 
     static int attemptOf(Message m) {

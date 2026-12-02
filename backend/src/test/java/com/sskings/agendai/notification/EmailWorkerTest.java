@@ -79,6 +79,29 @@ class EmailWorkerTest {
     }
 
     @Test
+    @DisplayName("Link de descadastro (lembretes): http(s) vira o cabeçalho; ausente ou nulo, envio comum; outro esquema ou vazio, malformada")
+    void unsubscribeLink() {
+        String id = UUID.randomUUID().toString();
+        assertThat(EmailWorker.Email.of(msg("{\"to\":\"a@x.com\",\"subject\":\"S\",\"text\":\"T\",\"unsubscribe\":\"https://a.app/x#t\"}",
+                id, null)).unsubscribe()).isEqualTo("https://a.app/x#t");
+        assertThat(EmailWorker.Email.of(msg(OK, id, null)).unsubscribe()).isNull();
+        assertThat(EmailWorker.Email.of(msg("{\"to\":\"a@x.com\",\"subject\":\"S\",\"text\":\"T\",\"unsubscribe\":\"http://localhost:5173/x#t\"}",
+                id, null)).unsubscribe()).as("dev").isEqualTo("http://localhost:5173/x#t");
+        assertThat(EmailWorker.Email.of(msg("{\"to\":\"a@x.com\",\"subject\":\"S\",\"text\":\"T\",\"unsubscribe\":null}", id, null))
+                .unsubscribe()).isNull();
+        for (String bad : new String[]{"\"ftp://a.app/x\"", "\"javascript:alert(1)\"", "\"https://a/x\\r\\nBcc: e@x\"", "\"https://a/x <y>\""}) {
+            org.assertj.core.api.Assertions.assertThatThrownBy(() -> EmailWorker.Email.of(msg(
+                    "{\"to\":\"a@x.com\",\"subject\":\"S\",\"text\":\"T\",\"unsubscribe\":" + bad + "}", id, null)))
+                    .as(bad).isInstanceOf(IllegalArgumentException.class).hasMessage("Descadastro sem http(s)");
+        }
+        for (String blank : new String[]{"\" \"", "1"}) {
+            org.assertj.core.api.Assertions.assertThatThrownBy(() -> EmailWorker.Email.of(msg(
+                    "{\"to\":\"a@x.com\",\"subject\":\"S\",\"text\":\"T\",\"unsubscribe\":" + blank + "}", id, null)))
+                    .as(blank).hasMessage("Campo ausente: unsubscribe");
+        }
+    }
+
+    @Test
     @DisplayName("Envio falhou: fila de espera com a tentativa contada; na última, fila de falhas")
     void retryThenPark() {
         doThrow(new IllegalStateException("smtp fora")).when(tx).executeWithoutResult(any());

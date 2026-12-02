@@ -118,6 +118,7 @@ class PublicReservationIntegrationTest extends IntegrationTest {
         assertThat(text).as("o nome digitado não vai no e-mail (remetente do Agendaí para endereço qualquer)").doesNotContain("Carla")
                 .contains("Corte com João").contains("segunda-feira, 30/11 às 09:15").contains("10 minutos");
         String code = mail.lastCodeTo(email);
+        assertThat(mail.headerTo(email, "Seu código", "List-Unsubscribe")).as("e-mail comum: sem descadastro").isNull();
         assertThat(code).hasSize(6);
         assertThat(text).doesNotContain(token).doesNotContain("<");
 
@@ -178,6 +179,7 @@ class PublicReservationIntegrationTest extends IntegrationTest {
         String email = email();
         String token = pending(s, "09:00", email);
         String code = mail.lastCodeTo(email);
+        assertThat(mail.headerTo(email, "Seu código", "List-Unsubscribe")).as("e-mail comum: sem descadastro").isNull();
         assertError(call(post(s.base() + "/bookings"), s.owner().token(), Map.of("professionalId", s.joao(), "serviceId", s.corte(),
                 "start", MONDAY + "T09:00", "customer", Map.of("name", "Outro", "phone", "11900000000"))), 409, "Time slot not available");
 
@@ -302,6 +304,7 @@ class PublicReservationIntegrationTest extends IntegrationTest {
         String email = email();
         String token = pending(s, "09:00", email);
         String code = mail.lastCodeTo(email);
+        assertThat(mail.headerTo(email, "Seu código", "List-Unsubscribe")).as("e-mail comum: sem descadastro").isNull();
         List<Integer> statuses = parallel(2, i -> confirm(s, token, code).getStatus());
         assertThat(statuses).containsOnly(200);
         assertThat(support.statusOf(s.owner().tenantId(), "09:00")).isEqualTo("CONFIRMED");

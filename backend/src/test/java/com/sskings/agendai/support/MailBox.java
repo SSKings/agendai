@@ -68,6 +68,14 @@ public class MailBox {
         return m.get("Subject").asString() + "\n" + m.get("Text").asString();
     }
 
+    /** Um cabeçalho do e-mail mais recente para {@code to} com {@code subject} no assunto (null se não tiver). */
+    public String headerTo(String to, String subject, String header) throws Exception {
+        if (awaitCountTo(to, subject, 1) == 0) return null;
+        JsonNode found = get("/api/v1/search?query=" + URLEncoder.encode("to:\"" + to + "\" subject:\"" + subject + "\"", StandardCharsets.UTF_8));
+        JsonNode values = get("/api/v1/message/" + found.get("messages").get(0).get("ID").asString() + "/headers").get(header);
+        return values == null || values.isEmpty() ? null : values.get(0).asString();
+    }
+
     /** O código do e-mail de código mais recente (síncrono: já chegou quando a resposta voltou). */
     public String lastCodeTo(String to) throws Exception {
         JsonNode found = get("/api/v1/search?query=" + URLEncoder.encode("to:\"" + to + "\" subject:\"Seu código\"", StandardCharsets.UTF_8));

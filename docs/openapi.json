@@ -658,6 +658,18 @@
         "required" : [ "businessName", "email", "name", "password" ],
         "type" : "object"
       },
+      "ReminderPreferenceView" : {
+        "properties" : {
+          "businessName" : {
+            "type" : "string"
+          },
+          "optedOut" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "businessName", "optedOut" ],
+        "type" : "object"
+      },
       "RescheduleRequest" : {
         "properties" : {
           "holdToken" : {
@@ -1361,6 +1373,78 @@
               }
             },
             "description" : "Created"
+          }
+        },
+        "tags" : [ "public-booking-controller" ]
+      }
+    },
+    "/api/public/{slug}/reminders/opt-in" : {
+      "post" : {
+        "operationId" : "optIn",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "slug",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/TokenRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ReminderPreferenceView"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "public-booking-controller" ]
+      }
+    },
+    "/api/public/{slug}/reminders/opt-out" : {
+      "post" : {
+        "operationId" : "optOut",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "slug",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/TokenRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ReminderPreferenceView"
+                }
+              }
+            },
+            "description" : "OK"
           }
         },
         "tags" : [ "public-booking-controller" ]

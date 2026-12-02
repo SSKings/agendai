@@ -157,7 +157,14 @@ confirmação): conta a hora da confirmação por valores que não mudam depois 
 remarcação pelo link) — não `updated_at`, que outras rotinas (LGPD) alteram. Cada lembrete uma vez, com qualquer
 número de réplicas; a limpeza do registro (7 dias depois do atendimento) é tarefa única, pela `ClusterLock`.
 `reminders_sent` não tem `tenant_id` nem RLS, como `processed_events`: só o dono mexe, pelas funções, e o
-estabelecimento vem pela chave estrangeira do agendamento.
+estabelecimento vem pela chave estrangeira do agendamento. Descadastro (3d1, V14): a regra é do banco (`reminder_link`,
+`reminder_opt_out`, o filtro no `reminders_claim`); o `booking.Reminders` só põe o link no lembrete, o
+`publicbooking.ReminderPreferences` é só a entrada da página (depois do guard `PublicAccess`) e o `notification` só
+transforma o link no cabeçalho `List-Unsubscribe`. A página (`/agendar/{link}/lembretes`) chama
+`POST /api/public/{link}/reminders/opt-out` (e `opt-in` para desfazer). Por canal (`channel`, hoje só `email`; o
+WhatsApp da 3d2 entra com o telefone como endereço, sem mudar as tabelas). O evento continua
+`notification.reminder.v1`, com um campo opcional novo (`unsubscribe`): compatível com o worker anterior (que o
+ignora), então sem versão nova.
 
 ## Datas e fusos
 

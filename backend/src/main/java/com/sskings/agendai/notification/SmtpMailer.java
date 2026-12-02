@@ -5,9 +5,13 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.mail.MailException;
-import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
+import org.springframework.mail.javamail.MimeMessageHelper;
+import jakarta.mail.MessagingException;
+import jakarta.mail.internet.MimeMessage;
 import org.springframework.stereotype.Component;
+
+import java.nio.charset.StandardCharsets;
 
 /** SMTP do provedor (application.yml: spring.mail.*). Falha → 503, sem o detalhe do provedor e sem o endereço no log. */
 @Slf4j
@@ -26,14 +30,21 @@ class SmtpMailer implements Mailer {
 
     @Override
     public void send(String to, String subject, String text) {
-        SimpleMailMessage m = new SimpleMailMessage();
-        m.setFrom(from);
-        m.setTo(to);
-        m.setSubject(subject);
-        m.setText(text);
+        send(to, subject, text, null);
+    }
+
+    @Override
+    public void send(String to, String subject, String text, String unsubscribe) {
         try {
+            MimeMessage m = sender.createMimeMessage();
+            MimeMessageHelper h = new MimeMessageHelper(m, false, StandardCharsets.UTF_8.name());
+            h.setFrom(from);
+            h.setTo(to);
+            h.setSubject(subject);
+            h.setText(text, false);
+            if (unsubscribe != null) m.setHeader("List-Unsubscribe", "<" + unsubscribe + ">");
             sender.send(m);
-        } catch (MailException e) {
+        } catch (MailException | MessagingException e) {
             log.warn("Envio de e-mail falhou: {}", e.getClass().getSimpleName());
             throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, UNAVAILABLE);
         }

@@ -33,11 +33,14 @@ class WorkerDatabaseRoleTest extends IntegrationTest {
             Map.entry("expire_pending_bookings", "worker"), Map.entry("anonymize_stale_customers", "worker"),
             Map.entry("outbox_claim", "worker"), Map.entry("outbox_published", "worker"), Map.entry("outbox_backlog", "worker"),
             Map.entry("outbox_purge", "worker"), Map.entry("processed_events_purge", "worker"),
-            Map.entry("reminders_claim", "worker"), Map.entry("outbox_enqueue", "worker"), Map.entry("reminders_purge", "worker"));
+            Map.entry("reminders_claim", "worker"), Map.entry("outbox_enqueue", "worker"), Map.entry("reminders_purge", "worker"),
+            Map.entry("reminder_link", "worker"), Map.entry("reminder_opt_out", "api"),
+            Map.entry("reminder_address_hash", "nenhum"));   // só dentro das funções acima (que rodam como o dono)
 
     /** Tabelas fora da regra "a API faz DML, o worker nada". */
     static final Map<String, String> WORKER_TABLES = Map.of("processed_events", "INSERT");
-    static final List<String> OWNER_ONLY = List.of("flyway_schema_history", "processed_events", "reminders_sent");
+    static final List<String> OWNER_ONLY = List.of("flyway_schema_history", "processed_events", "reminders_sent", "reminder_links",
+            "reminder_opt_outs");
     static final List<String> PRIVILEGES = List.of("SELECT", "INSERT", "UPDATE", "DELETE", "TRUNCATE", "REFERENCES", "TRIGGER");
 
     Connection as(String user, String password) throws SQLException {
@@ -123,6 +126,7 @@ class WorkerDatabaseRoleTest extends IntegrationTest {
             assertThat(run(c, "SELECT processed_events_purge(now() - interval '100 years', 1)")).isEqualTo("0");
             assertThat(run(c, "SELECT expire_pending_bookings(now() - interval '100 years')")).isEqualTo("0");
             assertThat(run(c, "SELECT anonymize_stale_customers(now() - interval '100 years', 1)")).isEqualTo("0");
+            assertThatThrownBy(() -> run(c, "SELECT reminder_opt_out(gen_random_uuid(), 'y', true)")).hasMessageContaining("permission denied");
             c.setAutoCommit(false);
             run(c, "SELECT count(*) FROM outbox_claim(1)");
             assertThat(run(c, "SELECT outbox_published(ARRAY[]::uuid[], now())")).isEqualTo("0");
@@ -146,6 +150,8 @@ class WorkerDatabaseRoleTest extends IntegrationTest {
             assertThat(run(c, "SELECT tenant_unclaimed(gen_random_uuid())")).isNotNull();
             assertThat(run(c, "SELECT app_user()")).isNull();
             assertThat(run(c, "SELECT count(*) FROM redeem_invite('nao-existe', now())")).isNotNull();
+            assertThat(run(c, "SELECT reminder_opt_out(gen_random_uuid(), 'token', true)")).as("link desconhecido: nada").isEqualTo("f");
+            assertThatThrownBy(() -> run(c, "SELECT reminder_link(gen_random_uuid(), 'x@y.z')")).hasMessageContaining("permission denied");
             assertThatThrownBy(() -> run(c, "SELECT processed_events_purge('infinity', 10000)")).hasMessageContaining("permission denied");
         }
     }

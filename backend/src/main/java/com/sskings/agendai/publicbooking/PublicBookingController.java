@@ -37,6 +37,7 @@ import static org.springframework.format.annotation.DateTimeFormat.ISO.DATE;
 public class PublicBookingController {
 
     private final PublicBookingService pages;
+    private final ReminderPreferences reminders;
 
     @GetMapping
     public BusinessView business(@PathVariable String slug) {
@@ -83,6 +84,18 @@ public class PublicBookingController {
     @PostMapping("/bookings/reschedule")
     public BookingService.PublicBookingView reschedule(@PathVariable String slug, @Valid @RequestBody PublicDtos.RescheduleRequest body) {
         return pages.reschedule(slug, body);
+    }
+
+    /** Link do lembrete: não quero mais lembretes deste estabelecimento. */
+    @PostMapping("/reminders/opt-out")
+    public PublicDtos.ReminderPreferenceView optOut(@PathVariable String slug, @Valid @RequestBody PublicDtos.TokenRequest body) {
+        return reminders.set(slug, body.token(), true);
+    }
+
+    /** Desfaz o descadastro (o mesmo link). */
+    @PostMapping("/reminders/opt-in")
+    public PublicDtos.ReminderPreferenceView optIn(@PathVariable String slug, @Valid @RequestBody PublicDtos.TokenRequest body) {
+        return reminders.set(slug, body.token(), false);
     }
 
     @GetMapping("/availability")

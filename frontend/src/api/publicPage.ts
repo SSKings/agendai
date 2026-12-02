@@ -1,5 +1,6 @@
 import { api } from './client'
-import type { AvailabilityView, ClientInput, ManagedView, HoldView, PendingView, PublicBookingView, PublicBusiness, PublicProfessional, PublicService } from './types'
+import type { AvailabilityView, ClientInput, ManagedView, HoldView, PendingView, PublicBookingView, PublicBusiness, PublicProfessional, PublicService,
+  ReminderPreferenceView } from './types'
 
 // Página pública do estabelecimento (sem login): o link (slug) identifica o estabelecimento.
 const base = (slug: string) => `/api/public/${encodeURIComponent(slug)}`
@@ -20,4 +21,7 @@ export const publicPage = {
   cancel: (slug: string, token: string) => api.post<PublicBookingView>(`${base(slug)}/bookings/cancel`, { token }),
   reschedule: (slug: string, token: string, holdToken: string) =>
     api.post<PublicBookingView>(`${base(slug)}/bookings/reschedule`, { token, holdToken }),
+  // descadastro dos lembretes: o token do link do e-mail, também só no corpo
+  remindersOff: (slug: string, token: string) => api.post<ReminderPreferenceView>(`${base(slug)}/reminders/opt-out`, { token }),
+  remindersOn: (slug: string, token: string) => api.post<ReminderPreferenceView>(`${base(slug)}/reminders/opt-in`, { token }),
 }

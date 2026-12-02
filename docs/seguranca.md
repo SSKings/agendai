@@ -99,8 +99,24 @@ A coluna "Teste" aponta o teste que falha sem o controle (ou a fase em que o con
   não o devolve à API ao rodar de novo (passa ao grupo só o que o login da API já tinha). O lembrete não leva o link
   pessoal (o token não fica guardado em claro). Risco aceito: cancelado no instante em que o lembrete foi
   reivindicado (o cancelamento espera a transação do worker) ou entre o outbox e o envio, o lembrete ainda sai — o
-  aviso de cancelamento chega logo depois. Pendente (3d): descadastro dos lembretes (token próprio por cliente) e
-  `List-Unsubscribe`.
+  aviso de cancelamento chega logo depois.
+  Descadastro (3d1, V14): cada lembrete leva um link próprio (`/agendar/{link}/lembretes#token`) e o cabeçalho
+  `List-Unsubscribe`. O token (244 bits aleatórios, gerado no banco) vai no e-mail; no banco fica o hash, o
+  estabelecimento, o canal e o hash do endereço (`reminder_links`, 90 dias). Como o link pessoal, o token passa em
+  claro pelo outbox até ser publicado e pelo RabbitMQ (até 7 dias na fila de falhas) — risco aceito: quem lê o banco
+  ou o volume do broker nesse tempo liga ou desliga os lembretes daquela pessoa, e só isso. O token vai no fragmento
+  (não chega ao servidor no endereço nem ao log do nginx) e segue no corpo; a página só age no botão (programa que
+  abre os links do e-mail para checar não descadastra ninguém). A rota passa pelo guard da página pública (formato do
+  link, estabelecimento, RLS da transação) e a função só aceita links daquele estabelecimento: link de outro,
+  desconhecido ou vencido dá o mesmo 404, e a resposta não traz o endereço. Só o descadastro sai pela API, por função
+  (`reminder_opt_out`); o worker só cria links (`reminder_link`). O link no cabeçalho só passa se for http(s) sem
+  espaço, quebra de linha nem `< >` (banco e worker): nada injeta cabeçalho no e-mail. Os avisos do próprio
+  agendamento (confirmação, cancelamento) continuam: são da transação. LGPD: `reminder_opt_outs` (estabelecimento,
+  canal, hash do endereço) fica enquanto o estabelecimento existir, mesmo depois de apagar ou anonimizar o cliente —
+  é a lista de supressão, no interesse do próprio titular (não voltar a receber); `reminder_links` guarda o hash do
+  endereço por até 90 dias. Hash sem sal de um endereço conhecido se confirma por dicionário: é dado pseudonimizado,
+  não anônimo. Pendente: `List-Unsubscribe-Post` (descadastro de um clique, exigido pelo Gmail para remetente de
+  volume), que pede o token na URL.
   Testes: `WorkerDatabaseRoleTest` (matriz de funções e tabelas lida do catálogo, por sondas de um grupo só; o banco
   dos testes nasce com as funções abertas, como um antigo, e quem fecha é a V12), `DbInitRolesTest` (o script de
   produção de verdade: dev, produção, banco antigo, configuração recusada, função nova fechada) e, no CI de produção,

@@ -119,17 +119,18 @@ class ProductionConfigValidatorTest {
     }
 
     @Test
-    @DisplayName("Worker: exige banco, RabbitMQ e SMTP; não o que é só da API (JWT, CORS, Redis, front) nem o dono das tabelas")
+    @DisplayName("Worker: exige banco, RabbitMQ, SMTP e o endereço do front (descadastro); não o que é só da API (JWT, CORS, Redis) nem o dono")
     void workerRole() {
         AgendaiProperties none = props(null, List.of(), false);   // sem JWT, CORS, cookie seguro: nada disso é do worker
         new ProductionConfigValidator(role("prod", "worker"), none, "jdbc:postgresql://db:5432/agendai", "agendai_app", null,
-                null, "smtp.provedor.com", "agendai_worker", "r4bb1t-s3nha-al3atoria-01", null);
+                null, "smtp.provedor.com", "agendai_worker", "r4bb1t-s3nha-al3atoria-01", "https://agendai.app");
         assertThatThrownBy(() -> new ProductionConfigValidator(role("prod", "worker"), none, "jdbc:h2:mem:x", "postgres", null,
                 null, " ", "", "curta", null))
                 .hasMessageContaining("DATABASE_URL").hasMessageContaining("DATABASE_USERNAME").hasMessageContaining("MAIL_HOST")
                 .hasMessageContaining("RABBITMQ_USERNAME").hasMessageContaining("RABBITMQ_PASSWORD")
                 .hasMessageNotContaining("JWT_SECRET").hasMessageNotContaining("CORS").hasMessageNotContaining("REDIS")
-                .hasMessageNotContaining("PUBLIC_URL").hasMessageNotContaining("SPRING_PROFILES_ACTIVE").hasMessageNotContaining("MIGRATION");
+                .hasMessageContaining("PUBLIC_URL").as("o worker manda o link de descadastro")
+                .hasMessageNotContaining("SPRING_PROFILES_ACTIVE").hasMessageNotContaining("MIGRATION");
         assertThatThrownBy(() -> new ProductionConfigValidator(role("prod", "worker"), none, "jdbc:postgresql://db:5432/agendai",
                 "agendai_app", null, null, "smtp.provedor.com", null, "r4bb1t-s3nha-al3atoria-01", null))
                 .hasMessageContaining("RABBITMQ_USERNAME").hasMessageNotContaining("RABBITMQ_PASSWORD");

@@ -76,6 +76,11 @@ e-mails. Worker parado por um tempo: o de 24 h que vencer enquanto isso sai quan
 se ainda faltar mais de 6 h (senão, só o de 2 h — evita dois e-mails seguidos); o de 2 h, se o atendimento ainda não
 começou. O registro do que foi lembrado some 7 dias depois do atendimento.
 
+Cada lembrete leva o link de descadastro daquele estabelecimento (vale 90 dias; a limpeza dos lembretes leva os
+vencidos). Quem se descadastra continua recebendo confirmação e cancelamento. Para conferir se alguém está fora, só
+pelo hash do e-mail: `dc exec db psql -U <dono> -c "SELECT created_at FROM reminder_opt_outs WHERE channel = 'email'
+AND address_hash = reminder_address_hash('cliente@exemplo.com')"`.
+
 ## Usuários do RabbitMQ
 
 Só existe o `agendai_worker` (o `rabbitmq-init` cria, troca a senha a cada `up` e apaga qualquer outro). Para depurar,

@@ -45,6 +45,9 @@ public final class PublicDtos {
     /** O token do link pessoal (vai no corpo, nunca na URL). */
     public record TokenRequest(@NotBlank @Size(max = 64) String token) {}
 
+    /** Descadastro dos lembretes: o estabelecimento e como ficou ({@code optedOut}: fora dos lembretes dele). */
+    public record ReminderPreferenceView(String businessName, boolean optedOut) {}
+
     /** Remarcar: o token do link pessoal e a reserva do horário novo (POST /holds antes). */
     public record RescheduleRequest(@NotBlank @Size(max = 64) String token, @NotBlank @Size(max = 64) String holdToken) {}
 

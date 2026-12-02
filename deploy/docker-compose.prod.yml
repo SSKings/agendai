@@ -204,6 +204,7 @@ services:
       DATABASE_PASSWORD: ${DATABASE_WORKER_PASSWORD:?}
       DATABASE_POOL_SIZE: ${WORKER_DATABASE_POOL_SIZE:-8}   # 2 consumidores + outbox + 5 jobs (expiração, retenção, vigia, limpeza, lembretes)
       RABBITMQ_HOST: rabbitmq
+      PUBLIC_URL: ${PUBLIC_URL:?}                 # link de descadastro nos lembretes
       RABBITMQ_USERNAME: agendai_worker
       RABBITMQ_PASSWORD: ${RABBITMQ_WORKER_PASSWORD:?}
       MAIL_HOST: ${MAIL_HOST:?defina MAIL_HOST}

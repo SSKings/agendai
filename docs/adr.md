@@ -77,6 +77,13 @@ confirmou. Alternativa descartada: uma tabela de lembretes agendados pela API em
 cancelamento — três caminhos para manter em dia, quando o horário e o status do agendamento já dizem tudo. Na 3d
 (WhatsApp, templates com parâmetros), decidir o contrato do evento: um por canal na mesma reivindicação, ou um evento
 de domínio com os dados e o canal escolhido no consumidor.
+**Emenda (fase 3d1):** descadastro dos lembretes por estabelecimento e por canal, pelo link de cada lembrete (token
+aleatório gerado no banco, só o hash guardado, 90 dias) e pelo cabeçalho `List-Unsubscribe`. A rota pública passa
+pelo guard da página (ADR-011) e só então chama a função, com o estabelecimento já resolvido; as tabelas
+(`reminder_links`, `reminder_opt_outs`) ficam só com o dono, sem RLS, como `reminders_sent` — o acesso é só pelas
+funções, cada uma de um papel. Alternativa descartada: token
+assinado (HMAC) com um segredo dividido entre a API e o worker — sem tabela, mas mais um segredo para distribuir e
+girar, e nenhum jeito de invalidar um link sem trocar o segredo de todos.
 **Emenda (fase 3b2):** a operação dos eventos fica no worker: métricas (Micrometer, só no localhost do container) e
 alertas no log em JSON, só na mudança de estado, com o campo `agendai.alert` para um coletor de log disparar — sem
 Prometheus nem painel por enquanto (entram com a nuvem, fase 5). O reenvio da fila de falhas é um comando avulso

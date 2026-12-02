@@ -76,8 +76,9 @@ falhas (os avisos ao cliente deixam de ser "melhor esforço"); **3b1** worker co
 `api` e `worker`, a mesma imagem; só o worker fala com o RabbitMQ, com o mínimo de permissão); **3b2** métricas e alerta (outbox
 parado, fila de falhas, não roteados), reenvio da fila de falhas e limpeza de `outbox_events`/`processed_events` (com
 trava distribuída) — roteiro em [operacao.md](operacao.md); **3c1** papel próprio do worker no banco (EXECUTE só nas funções dele, nenhuma tabela de estabelecimento); **3c2**
-lembretes 24 h e 2 h antes (fila própria; só e-mail verificado); **3d** WhatsApp (canal opcional, com o contrato do
-evento decidido em ADR) e descadastro dos lembretes.
+lembretes 24 h e 2 h antes (fila própria; só e-mail verificado); **3d1** descadastro dos lembretes (link em cada
+lembrete, `List-Unsubscribe`; pendente o descadastro de um clique, `List-Unsubscribe-Post`, quando o volume pedir);
+**3d2** WhatsApp (canal opcional, com o contrato do evento decidido em ADR; o descadastro já é por canal).
 
 - Outbox na transação do agendamento; publicador com `SKIP LOCKED` e *publisher confirms*.
 - Worker de notificações separado: e-mail, idempotência, novas tentativas, fila de falhas, alerta.

@@ -51,9 +51,10 @@ public class ProductionConfigValidator {
         if (api || unknown) {
             problems.addAll(problems(props.jwt().secret(), props.cors().allowedOrigins(), databaseUrl));
             problems.addAll(sessionProblems(redisPassword, props.refresh().secureCookie()));
-            if (!validPublicUrl(publicUrl)) {
-                problems.add("PUBLIC_URL: informe o endereço https do front, só esquema e host (ex.: https://agendai.app) — vai nos links dos e-mails");
-            }
+        }
+        // a API manda o link pessoal; o worker, o link de descadastro dos lembretes
+        if ((api || worker || unknown) && !validPublicUrl(publicUrl)) {
+            problems.add("PUBLIC_URL: informe o endereço https do front, só esquema e host (ex.: https://agendai.app) — vai nos links dos e-mails");
         }
         if (worker || redrive || unknown) {
             if (rabbitUser == null || rabbitUser.isBlank()) {

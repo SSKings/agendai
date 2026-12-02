@@ -45,16 +45,23 @@ public class Outbox {
     }
 
     /**
-     * Um lembrete (e-mail de texto na fila dos lembretes), gravado por um job do worker — sem estabelecimento na
+     * Um lembrete (e-mail de texto na fila dos lembretes, com o link de descadastro), gravado por um job do worker — sem estabelecimento na
      * sessão, o RLS recusaria o INSERT: pela função do banco ({@code outbox_enqueue}, V13), só executável pelo worker.
      */
     @Transactional(propagation = Propagation.MANDATORY)
-    public UUID reminderFromJob(UUID tenantId, String to, String subject, String text) {
+    public UUID reminderFromJob(UUID tenantId, String to, String subject, String text, String unsubscribe) {
         return (UUID) em.createNativeQuery("SELECT outbox_enqueue(:tenant, :type, cast(:payload as jsonb), :now)")
                 .setParameter("tenant", tenantId)
                 .setParameter("type", Messaging.REMINDER)
-                .setParameter("payload", JSON.writeValueAsString(Map.of("to", to, "subject", subject, "text", text)))
+                .setParameter("payload", JSON.writeValueAsString(reminder(to, subject, text, unsubscribe)))
                 .setParameter("now", clock.instant())
                 .getSingleResult();
+    }
+
+    /** O conteúdo do lembrete; sem link de descadastro, o campo nem vai (a função do banco aceita os dois formatos). */
+    static Map<String, String> reminder(String to, String subject, String text, String unsubscribe) {
+        Map<String, String> m = new java.util.LinkedHashMap<>(Map.of("to", to, "subject", subject, "text", text));
+        if (unsubscribe != null) m.put("unsubscribe", unsubscribe);
+        return m;
     }
 }

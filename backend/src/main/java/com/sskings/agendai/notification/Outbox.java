@@ -43,4 +43,18 @@ public class Outbox {
                 .executeUpdate();
         return id;
     }
+
+    /**
+     * Um lembrete (e-mail de texto na fila dos lembretes), gravado por um job do worker — sem estabelecimento na
+     * sessão, o RLS recusaria o INSERT: pela função do banco ({@code outbox_enqueue}, V13), só executável pelo worker.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public UUID reminderFromJob(UUID tenantId, String to, String subject, String text) {
+        return (UUID) em.createNativeQuery("SELECT outbox_enqueue(:tenant, :type, cast(:payload as jsonb), :now)")
+                .setParameter("tenant", tenantId)
+                .setParameter("type", Messaging.REMINDER)
+                .setParameter("payload", JSON.writeValueAsString(Map.of("to", to, "subject", subject, "text", text)))
+                .setParameter("now", clock.instant())
+                .getSingleResult();
+    }
 }

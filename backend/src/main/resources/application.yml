@@ -68,7 +68,7 @@ spring:
   task:
     scheduling:
       pool:
-        size: 5                  # no worker: outbox, expiração, retenção, vigia e limpeza não esperam uns pelos outros
+        size: 6                  # no worker: outbox, expiração, retenção, vigia, limpeza e lembretes não esperam uns pelos outros
   data:
     redis:
       host: ${REDIS_HOST:localhost}
@@ -147,6 +147,10 @@ agendai:
     outbox-keep: P7D             # publicados (sem conteúdo) guardados para consulta
     processed-keep: P14D         # ids processados: além do tempo em que o evento ainda pode voltar (DLQ: 7 dias)
     batch: 5000                  # por lote; até max-batches lotes por passada (cheio até o fim: aviso no log)
+    max-batches: 20
+  reminders:
+    every: PT1M                  # lembretes 24 h e 2 h antes (Reminders, papel worker)
+    batch: 100
     max-batches: 20
   redrive:
     max: 1000                    # comando avulso de reenvio da fila de falhas (docs/operacao.md)

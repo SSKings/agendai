@@ -103,7 +103,9 @@ Implementado na fase 3a (`notification`: `Outbox`, `OutboxPublisher`, `EmailWork
    Filas *quorum*.
 4. O RabbitMQ fora do ar não derruba a API (ela nem conecta nele, 3b1): os avisos esperam no outbox. No worker, o
    publicador usa uma conexão própria (broker bloqueando publicações não para os consumidores), e os jobs agendados
-   têm 5 threads (outbox, expiração de pendentes, retenção, vigia e limpeza não esperam uns pelos outros).
+   têm 6 threads (outbox, expiração de pendentes, retenção, vigia, limpeza e lembretes não esperam uns pelos outros;
+   um job novo exige subir o pool). Os lembretes têm fila própria (`agendai.notifications.reminders`, um consumidor):
+   um pico deles não atrasa os avisos.
 
 Garantia: um agendamento confirmado **sempre** gera seus avisos, mesmo que o RabbitMQ esteja fora no momento (ADR-003).
 
@@ -116,7 +118,7 @@ A mesma imagem roda em três papéis (perfis do Spring; em dev e nos testes, sem
 | `migrate` | aplica as migrações (Flyway, dono das tabelas) e sai | HTTP, RabbitMQ, componentes de fundo |
 | `redrive` | comando avulso: devolve a fila de falhas e sai (ambiente do worker) | HTTP, consumir, outbox, jobs, migrar |
 | `api` | HTTP (atrás do nginx); grava o outbox na transação | falar com o RabbitMQ (autoconfiguração excluída), jobs, migrar |
-| `worker` | publica o outbox, consome as filas, declara a topologia, jobs (expiração de pendentes, retenção, vigia dos eventos, limpeza) | HTTP da API (`server.port=-1`; health na 8081 só no localhost), migrar, consultar tabela de estabelecimento (usuário próprio no banco, só as funções dele — 3c1) |
+| `worker` | publica o outbox, consome as filas, declara a topologia, jobs (expiração de pendentes, retenção, vigia dos eventos, limpeza, lembretes) | HTTP da API (`server.port=-1`; health na 8081 só no localhost), migrar, consultar tabela de estabelecimento (usuário próprio no banco, só as funções dele — 3c1) |
 
 Cada componente de fundo liga por propriedade (`agendai.outbox.enabled`, `agendai.worker.enabled`,
 `agendai.jobs.enabled`), e os perfis (`application-{migrate,api,worker}.yml`) só as combinam. Ordem de subida: banco
@@ -125,10 +127,10 @@ topologia na mesma conexão em que publica, o primeiro evento nunca encontra o e
 API e de worker podem rodar juntas (outbox com `SKIP LOCKED`, jobs idempotentes; prefetch 2 para uma réplica lenta não
 segurar e-mails que outra mandaria).
 
-Conexões com o banco: `réplicas_api × 20 + réplicas_worker × 7 + 2 (migrate) + folga < max_connections` (100 no
+Conexões com o banco: `réplicas_api × 20 + réplicas_worker × 8 + 2 (migrate) + folga < max_connections` (100 no
 padrão do PostgreSQL). Com mais réplicas, baixar `DATABASE_POOL_SIZE` da API. O pool do worker cobre 2 consumidores
-(que seguram a transação durante o envio SMTP), o outbox e os jobs (expiração, retenção, vigia, limpeza): subir a
-`concurrency` exige subir o pool.
+(que seguram a transação durante o envio SMTP), o outbox e os jobs (expiração, retenção, vigia, limpeza, lembretes):
+subir a `concurrency` exige subir o pool.
 
 ### Operação dos eventos (fase 3b2)
 
@@ -138,13 +140,24 @@ processados com mais de 14, em lotes, uma réplica por vez pela `ClusterLock`) e
 fila de falhas, descartando o que passou de 7 dias ou de 3 reenvios). Roteiro: [operacao.md](operacao.md).
 
 **Trabalho entre instâncias — a regra:** trabalho **por linha** (cada evento do outbox, cada lembrete) é reivindicado
-com `FOR UPDATE SKIP LOCKED`, numa função como a `outbox_claim`, e marcado na mesma transação: as réplicas dividem as
-linhas e nenhuma é feita duas vezes. Tarefa **única** (uma passada de limpeza) usa a `ClusterLock` (advisory lock do
+com `SKIP LOCKED` (`FOR UPDATE`, ou `FOR NO KEY UPDATE` quando a linha travada é a de outro módulo, como o
+agendamento), numa função como a `outbox_claim`, e marcado na mesma transação, com uma chave única como rede: as
+réplicas dividem as linhas e nenhuma é feita duas vezes. Tarefa **única** (uma passada de limpeza) usa a `ClusterLock` (advisory lock do
 PostgreSQL preso à transação; quem não pega pula a passada). Nada de Redis para isso: o worker nem o recebe.
 
-Lembretes (24 h e 2 h antes, 3c2): agendados no banco; o job reivindica os que venceram com `SKIP LOCKED` e grava o
-evento no outbox na mesma transação, com uma restrição única por (agendamento, tipo) — cada lembrete uma vez, com
-qualquer número de réplicas.
+Lembretes (24 h e 2 h antes, 3c2, `booking.Reminders` no worker, V13): a cada minuto, `reminders_claim` reivindica,
+com o relógio do banco, os confirmados que entraram na janela (`FOR NO KEY UPDATE OF b SKIP LOCKED`; o que já foi
+lembrado sai antes do `LIMIT`), marca em `reminders_sent` e devolve só o necessário para o texto; o Java monta o texto
+no fuso do estabelecimento e grava no outbox por `outbox_enqueue` (tipo `notification.reminder.v1`, fila própria), na
+mesma transação (desfez, o lembrete volta). Janelas: 24h com mais de 6 h e até 24 h (atrasado e já perto do de 2 h,
+não sai); 2h com até 2 h e antes de começar. Só e-mail verificado: o de quem confirmou o código pela página
+(`contact_*`; o cadastro por telefone pode ser de outra pessoa) ou, pelo painel, o do cadastro que já confirmou um
+código no estabelecimento. Pela página, não lembra quem confirmou já dentro da janela (acabou de receber a
+confirmação): conta a hora da confirmação por valores que não mudam depois (`pending_until`, ou `created_at` na
+remarcação pelo link) — não `updated_at`, que outras rotinas (LGPD) alteram. Cada lembrete uma vez, com qualquer
+número de réplicas; a limpeza do registro (7 dias depois do atendimento) é tarefa única, pela `ClusterLock`.
+`reminders_sent` não tem `tenant_id` nem RLS, como `processed_events`: só o dono mexe, pelas funções, e o
+estabelecimento vem pela chave estrangeira do agendamento.
 
 ## Datas e fusos
 

@@ -24,15 +24,15 @@ import static org.mockito.Mockito.mock;
 class RolesTest {
 
     static final List<String> BACKGROUND = List.of("outboxPublisher", "emailWorker", "messagingWatch", "pendingExpiry", "customerRetention",
-            "eventsCleanup", "migrateOnly", "deadLetterRedrive");
+            "eventsCleanup", "reminders", "migrateOnly", "deadLetterRedrive");
     static final List<String> WORKER = List.of("outboxPublisher", "emailWorker", "messagingWatch", "pendingExpiry", "customerRetention",
-            "eventsCleanup");
+            "eventsCleanup", "reminders");
     static final String RABBIT = "org.springframework.boot.rabbitmq.autoconfigure.RabbitAutoConfiguration";
 
     /** Só os componentes de fundo, com as dependências de mentira: o que importa aqui é se o bean existe. */
     @Configuration
     @ComponentScan(basePackages = "com.sskings.agendai", useDefaultFilters = false, includeFilters = @ComponentScan.Filter(
-            type = FilterType.REGEX, pattern = ".*\\.(OutboxPublisher|EmailWorker|MessagingWatch|PendingExpiry|CustomerRetention|EventsCleanup|MigrateOnly|DeadLetterRedrive)"))
+            type = FilterType.REGEX, pattern = ".*\\.(OutboxPublisher|EmailWorker|MessagingWatch|PendingExpiry|CustomerRetention|EventsCleanup|Reminders|MigrateOnly|DeadLetterRedrive)"))
     static class Background {}
 
     final ApplicationContextRunner runner = new ApplicationContextRunner()
@@ -48,6 +48,7 @@ class RolesTest {
             .withBean(com.sskings.agendai.db.ClusterLock.class, () -> mock(com.sskings.agendai.db.ClusterLock.class))
             .withBean(jakarta.persistence.EntityManagerFactory.class, () -> mock(jakarta.persistence.EntityManagerFactory.class))
             .withBean(com.sskings.agendai.notification.Mailer.class, () -> mock(com.sskings.agendai.notification.Mailer.class))
+            .withBean(com.sskings.agendai.notification.Outbox.class, () -> mock(com.sskings.agendai.notification.Outbox.class))
             .withInitializer(ctx -> {
                 // repositórios do pacote booking (não públicos): pelo nome
                 for (String repo : List.of("BookingRepository", "CustomerRepository")) {

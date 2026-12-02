@@ -63,6 +63,19 @@ publicados há mais de 7 dias (o conteúdo já tinha saído na publicação) e o
 pendentes nunca: esperam o broker voltar. Lotes de 5000, até 20 por passada; se todos vierem cheios, o log avisa
 `Limpeza dos eventos não acompanhou` — suba `AGENDAI_CLEANUP_BATCH` ou rode mais vezes (`AGENDAI_CLEANUP_EVERY`).
 
+## Lembretes
+
+O worker (`Reminders`, a cada minuto) manda por e-mail o lembrete 24 h e 2 h antes de cada atendimento confirmado,
+no fuso do estabelecimento, só para e-mail verificado: o de quem confirmou o código pela página ou, no agendamento
+pelo painel, o do cadastro que já confirmou um código no estabelecimento (e-mail só digitado no painel não recebe).
+Pela página, não lembra quem confirmou já dentro da janela (acabou de receber a confirmação); nenhum sai para cliente
+sem e-mail verificado nem para atendimento que já começou. Os lembretes têm fila própria
+(`agendai.notifications.reminders`, um consumidor), separada dos avisos: num pico (hora cheia), ela cresce e drena em
+minutos sem atrasar confirmações e cancelamentos; uma falha de envio segue a mesma espera e a mesma fila de falhas dos
+e-mails. Worker parado por um tempo: o de 24 h que vencer enquanto isso sai quando ele voltar,
+se ainda faltar mais de 6 h (senão, só o de 2 h — evita dois e-mails seguidos); o de 2 h, se o atendimento ainda não
+começou. O registro do que foi lembrado some 7 dias depois do atendimento.
+
 ## Usuários do RabbitMQ
 
 Só existe o `agendai_worker` (o `rabbitmq-init` cria, troca a senha a cada `up` e apaga qualquer outro). Para depurar,

@@ -66,6 +66,17 @@ delas para as políticas e para o PostgreSQL embutir as funções nos planos); o
 estabelecimento, só as funções `SECURITY DEFINER` dele e INSERT na tabela de idempotência. O que o worker precisar
 ler ou gravar daqui para frente (os lembretes da 3c2) vem por função `SECURITY DEFINER` dele, não por GRANT em tabela. Alternativa descartada: placeholders do Flyway com o
 nome de cada login — amarraria as migrações já aplicadas a nomes que o operador pode trocar.
+**Emenda (fase 3c2):** lembretes 24 h e 2 h antes, por um job do worker no módulo de agendamentos (`booking.Reminders`,
+como a expiração e a retenção; o `notification` só oferece o outbox). Trabalho por linha: `reminders_claim` reivindica
+com `SKIP LOCKED`, com o relógio do banco (quem chama não escolhe a hora), e marca em `reminders_sent` (chave
+agendamento + tipo + horário); o aviso vai para o outbox por `outbox_enqueue` na mesma transação — o texto (e o fuso)
+fica no Java, não em SQL. Tipo próprio, `notification.reminder.v1`, numa fila própria com um consumidor: um pico de
+lembretes (muitos atendimentos na mesma hora cheia) não atrasa os avisos de confirmação e cancelamento. Só e-mail
+verificado recebe (o de quem confirmou um código pela página): o Agendaí não manda e-mail para endereço que ninguém
+confirmou. Alternativa descartada: uma tabela de lembretes agendados pela API em cada confirmação, remarcação e
+cancelamento — três caminhos para manter em dia, quando o horário e o status do agendamento já dizem tudo. Na 3d
+(WhatsApp, templates com parâmetros), decidir o contrato do evento: um por canal na mesma reivindicação, ou um evento
+de domínio com os dados e o canal escolhido no consumidor.
 **Emenda (fase 3b2):** a operação dos eventos fica no worker: métricas (Micrometer, só no localhost do container) e
 alertas no log em JSON, só na mudança de estado, com o campo `agendai.alert` para um coletor de log disparar — sem
 Prometheus nem painel por enquanto (entram com a nuvem, fase 5). O reenvio da fila de falhas é um comando avulso

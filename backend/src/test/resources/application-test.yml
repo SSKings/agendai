@@ -20,6 +20,8 @@ agendai:
     every: PT1H                  # o vigia e a limpeza também não (os testes os chamam direto)
   cleanup:
     every: PT1H
+  reminders:
+    every: PT1H                  # os testes chamam o job direto
   jwt:
     secret: test-secret-only-for-tests-0123456789-abcdefghijklmnopqrstuvwxyz
   refresh:

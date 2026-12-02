@@ -9,8 +9,9 @@ atendimento. Cancelou? A vaga vai sozinha para quem está na lista de espera.
 > agendamento sem conflito, página pública com confirmação por código no e-mail, link pessoal do cliente para
 > consultar, cancelar ou remarcar, cache dos horários livres e LGPD (exportar/apagar dados). Da fase 3, já estão na
 > `main` o outbox transacional com RabbitMQ, o worker em processo separado (papéis `migrate`, `api` e `worker`) e a
-> operação dos eventos (alertas, reenvio da fila de falhas e limpeza — [docs/operacao.md](docs/operacao.md));
-> próximos passos: lembretes e WhatsApp. Ver [docs/roadmap.md](docs/roadmap.md).
+> operação dos eventos (alertas, reenvio da fila de falhas e limpeza — [docs/operacao.md](docs/operacao.md)), o
+> papel próprio do worker no banco e os lembretes por e-mail 24 h e 2 h antes; próximo passo: WhatsApp. Ver
+> [docs/roadmap.md](docs/roadmap.md).
 
 ## Princípios (não negociáveis)
 

@@ -69,6 +69,15 @@ public class EmailWorker {
         }
     }
 
+    /**
+     * Lembretes: o mesmo tratamento, na fila deles, com um consumidor só (prioridade menor que os avisos, que têm os
+     * dois do listener). Uma falha vai para a mesma espera e volta pela fila dos e-mails — tentativa é exceção.
+     */
+    @RabbitListener(queues = Messaging.REMINDER_QUEUE, concurrency = "1")
+    public void onReminder(Message message) {
+        on(message);
+    }
+
     @RabbitListener(queues = Messaging.EMAIL_QUEUE)
     public void on(Message message) {
         Email email;

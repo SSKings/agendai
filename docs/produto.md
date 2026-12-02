@@ -74,7 +74,8 @@ temporária expirada libera o horário sozinha; o cliente nunca vê dados de out
 
 - Confirmação do agendamento, lembrete 24 h e 2 h antes, cancelamento e remarcação.
 - Canal inicial: e-mail. WhatsApp (API oficial) como canal adicional numa fase posterior.
-- O cliente pode descadastrar lembretes; o aviso de cancelamento pelo estabelecimento é sempre enviado.
+- O cliente pode descadastrar lembretes (pendente: os lembretes por e-mail chegaram na 3c2 sem descadastro; entra com
+  o canal de WhatsApp, 3d); o aviso de cancelamento pelo estabelecimento é sempre enviado.
 
 ### Lista de espera
 

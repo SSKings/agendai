@@ -28,7 +28,15 @@ BEGIN
     IF has_table_privilege(app, 'public.processed_events', 'SELECT,INSERT,UPDATE,DELETE,TRUNCATE') THEN
         RAISE EXCEPTION 'a API mexe na idempotência do worker';
     END IF;
+    IF to_regclass('public.reminders_sent') IS NOT NULL
+       AND has_table_privilege(app, 'public.reminders_sent', 'SELECT,INSERT,UPDATE,DELETE,TRUNCATE') THEN
+        RAISE EXCEPTION 'a API mexe no registro dos lembretes';
+    END IF;
     IF has_function_privilege(app, 'outbox_purge(timestamptz, integer)', 'EXECUTE')
+       OR (to_regprocedure('reminders_claim(integer)') IS NOT NULL
+           AND (has_function_privilege(app, 'reminders_claim(integer)', 'EXECUTE')
+                OR has_function_privilege(app, 'outbox_enqueue(uuid, varchar, jsonb, timestamptz)', 'EXECUTE')
+                OR has_function_privilege(app, 'reminders_purge(timestamptz, integer)', 'EXECUTE')))
        OR has_function_privilege(worker, 'tenant_by_slug(text)', 'EXECUTE') THEN
         RAISE EXCEPTION 'função do papel errado executável';
     END IF;

@@ -37,7 +37,7 @@ class AuthServiceTest {
         AgendaiProperties props = new AgendaiProperties(new AgendaiProperties.Jwt("x".repeat(64), 15),
                 new AgendaiProperties.Refresh(30, true), new AgendaiProperties.Login(5, 15), new AgendaiProperties.RateLimit(20, 120, 1200),
                 65536, new AgendaiProperties.Cors(List.of()));
-        service = new AuthService(users, encoder, mock(JwtService.class), refreshTokens, accountTokens, signups, props, new MutableClock());
+        service = new AuthService(users, encoder, mock(JwtService.class), refreshTokens, accountTokens, signups, mock(Devices.class), mock(AccountNotices.class), props, new MutableClock());
     }
 
     @Test
@@ -46,6 +46,7 @@ class AuthServiceTest {
         User gone = new User("Ana", "ana@x.com", "hash", Instant.now());
         when(users.findById(any())).thenReturn(Optional.empty());
         assertThatThrownBy(() -> service.logout(gone)).isInstanceOf(ApiException.class).hasMessage("Authentication required");
+        when(users.findByIdForUpdate(any())).thenReturn(Optional.empty());
         assertThatThrownBy(() -> service.changePassword(gone, new AuthDtos.ChangePasswordRequest("Atual1234", "Nova12345")))
                 .isInstanceOf(ApiException.class).hasMessage("Authentication required");
         verifyNoInteractions(refreshTokens);
@@ -59,7 +60,7 @@ class AuthServiceTest {
         String raw = com.sskings.agendai.common.Tokens.random();
         when(accountTokens.findUserIdByHash(any())).thenReturn(Optional.of(UUID.randomUUID()));
         when(users.findByIdForUpdate(any())).thenReturn(Optional.empty());
-        assertThatThrownBy(() -> service.confirmEmail(raw, "Vagalume4821")).isInstanceOf(ApiException.class)
+        assertThatThrownBy(() -> service.confirmEmail(raw, "Vagalume4821", null)).isInstanceOf(ApiException.class)
                 .hasMessage(AuthService.INVALID_LINK);
         org.mockito.Mockito.verify(accountTokens, org.mockito.Mockito.never()).findByHashForUpdate(any());
         verifyNoInteractions(signups);
@@ -68,7 +69,7 @@ class AuthServiceTest {
     @Test
     @DisplayName("Login: um BCrypt em todo caso (inexistente contra o hash de mentira), sempre antes de travar a linha")
     void loginHashesBeforeLocking() {
-        assertThatThrownBy(() -> service.login(new AuthDtos.LoginRequest("ghost@x.com", "Senha1234"))).hasMessage(AuthService.INVALID_LOGIN);
+        assertThatThrownBy(() -> service.login(new AuthDtos.LoginRequest("ghost@x.com", "Senha1234"), null)).hasMessage(AuthService.INVALID_LOGIN);
         org.mockito.Mockito.verify(encoder).matches("Senha1234", "dummy");
 
         User locked = new User("Ana", "ana@x.com", "h-ana", Instant.now());
@@ -76,7 +77,7 @@ class AuthServiceTest {
         when(users.credentialsOf("ana@x.com")).thenReturn(Optional.of(new UserRepository.Credentials(locked.getId(), "h-ana")));
         when(users.findByIdForUpdate(locked.getId())).thenReturn(Optional.of(locked));
         when(encoder.matches("Vagalume4821", "h-ana")).thenReturn(true);
-        assertThatThrownBy(() -> service.login(new AuthDtos.LoginRequest("ana@x.com", "Vagalume4821"))).hasMessage(AuthService.INVALID_LOGIN);
+        assertThatThrownBy(() -> service.login(new AuthDtos.LoginRequest("ana@x.com", "Vagalume4821"), null)).hasMessage(AuthService.INVALID_LOGIN);
         var order = org.mockito.Mockito.inOrder(encoder, users);
         order.verify(encoder).matches("Vagalume4821", "h-ana");
         order.verify(users).findByIdForUpdate(locked.getId());
@@ -90,11 +91,11 @@ class AuthServiceTest {
         when(users.credentialsOf("ana@x.com")).thenReturn(Optional.of(new UserRepository.Credentials(ana.getId(), "h-antiga")));
         when(users.findByIdForUpdate(ana.getId())).thenReturn(Optional.of(ana));
         when(encoder.matches("Vagalume4821", "h-antiga")).thenReturn(true);
-        assertThatThrownBy(() -> service.login(new AuthDtos.LoginRequest("ana@x.com", "Vagalume4821"))).hasMessage(AuthService.INVALID_LOGIN);
+        assertThatThrownBy(() -> service.login(new AuthDtos.LoginRequest("ana@x.com", "Vagalume4821"), null)).hasMessage(AuthService.INVALID_LOGIN);
         org.assertj.core.api.Assertions.assertThat(ana.getFailedLogins()).isEqualTo(1);
 
         when(users.findByIdForUpdate(ana.getId())).thenReturn(Optional.empty());
-        assertThatThrownBy(() -> service.login(new AuthDtos.LoginRequest("ana@x.com", "Vagalume4821")))
+        assertThatThrownBy(() -> service.login(new AuthDtos.LoginRequest("ana@x.com", "Vagalume4821"), null))
                 .as("apagada entre conferir e travar").hasMessage(AuthService.INVALID_LOGIN);
     }
 }

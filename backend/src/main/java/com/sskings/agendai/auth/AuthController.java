@@ -35,6 +35,7 @@ public class AuthController {
     private final RefreshCookie cookie;
     private final PasswordReset passwordReset;
     private final Signups signups;
+    private final Devices devices;
 
     /** Sempre 202, com ou sem conta para o e-mail: a conta só vale depois de confirmada pelo link do e-mail. */
     @PostMapping("/api/auth/register")
@@ -46,13 +47,19 @@ public class AuthController {
 
     /** Confirma o cadastro (link do e-mail + senha do cadastro) e já entra. */
     @PostMapping("/api/auth/email/confirm")
-    public ResponseEntity<AuthResponse> confirmEmail(@Valid @RequestBody ConfirmEmailRequest req) {
-        return respond(HttpStatus.OK, service.confirmEmail(req.token(), req.password()));
+    public ResponseEntity<AuthResponse> confirmEmail(@Valid @RequestBody ConfirmEmailRequest req, HttpServletRequest http,
+                                                     @CookieValue(name = Devices.COOKIE, required = false) String device) {
+        return respond(HttpStatus.OK, service.confirmEmail(req.token(), req.password(), origin(http, device)));
+    }
+
+    private static Devices.Origin origin(HttpServletRequest http, String device) {
+        return new Devices.Origin(device, http.getRemoteAddr(), http.getHeader(HttpHeaders.USER_AGENT));
     }
 
     @PostMapping("/api/auth/login")
-    public ResponseEntity<AuthResponse> login(@Valid @RequestBody LoginRequest req) {
-        return respond(HttpStatus.OK, service.login(req));
+    public ResponseEntity<AuthResponse> login(@Valid @RequestBody LoginRequest req, HttpServletRequest http,
+                                              @CookieValue(name = Devices.COOKIE, required = false) String device) {
+        return respond(HttpStatus.OK, service.login(req, origin(http, device)));
     }
 
     @PostMapping("/api/auth/refresh")
@@ -90,6 +97,8 @@ public class AuthController {
     }
 
     private ResponseEntity<AuthResponse> respond(HttpStatus status, AuthService.Session s) {
-        return ResponseEntity.status(status).header(HttpHeaders.SET_COOKIE, cookie.of(s.refreshToken())).body(s.response());
+        var r = ResponseEntity.status(status).header(HttpHeaders.SET_COOKIE, cookie.of(s.refreshToken()));
+        if (s.device() != null) r.header(HttpHeaders.SET_COOKIE, devices.cookie(s.device()));
+        return r.body(s.response());
     }
 }

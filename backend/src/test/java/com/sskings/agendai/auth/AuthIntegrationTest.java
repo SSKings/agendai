@@ -324,4 +324,107 @@ class AuthIntegrationTest extends IntegrationTest {
         assertThat(r.getStatus()).isEqualTo(status);
         assertThat(body(r).get("message").asString()).isEqualTo(message);
     }
+
+    private MockHttpServletResponse loginOn(String device, String email, String password) throws Exception {
+        var req = post("/api/auth/login").header(HttpHeaders.USER_AGENT,
+                "Mozilla/5.0 (Windows NT 10.0) AppleWebKit/537.36 Chrome/131.0 Safari/537.36 <script>visite golpe.com</script>");
+        if (device != null) req.cookie(new jakarta.servlet.http.Cookie(Devices.COOKIE, device));
+        return call(req, null, Map.of("email", email, "password", password), "203.0.113.77");
+    }
+
+    private static String deviceCookie(MockHttpServletResponse r) {
+        for (String h : r.getHeaders(HttpHeaders.SET_COOKIE)) {
+            if (h.startsWith(Devices.COOKIE + "=")) return h;
+        }
+        return null;
+    }
+
+    @Test
+    @DisplayName("Aparelho novo (3.5d): o cookie do aparelho é seguro e longo; o mesmo aparelho não avisa; outro aparelho avisa o dono, sem nada do que o cliente digitou")
+    void newDeviceNotice() throws Exception {
+        String email = email();
+        call(post("/api/auth/register"), null, registerBody(email, PASSWORD));
+        MockHttpServletResponse confirmed = confirm(confirmationToken(email), PASSWORD);
+        String first = deviceCookie(confirmed);
+        assertThat(first).contains("HttpOnly").contains("Secure").contains("SameSite=Strict").contains("Path=/api/auth")
+                .contains("Max-Age=34560000");
+        String firstValue = first.substring(Devices.COOKIE.length() + 1, first.indexOf(';'));
+        assertThat(ownerCount("SELECT count(*) FROM known_devices d JOIN users u ON u.id = d.user_id WHERE u.email = ? AND d.device_hash = ?",
+                email, com.sskings.agendai.common.Tokens.sha256(firstValue))).as("só o hash no banco").isEqualTo(1);
+
+        MockHttpServletResponse same = loginOn(firstValue, email, PASSWORD);
+        assertThat(same.getStatus()).isEqualTo(200);
+        assertThat(deviceCookie(same)).contains(firstValue);
+        MockHttpServletResponse other = loginOn(null, email, PASSWORD);
+        assertThat(other.getStatus()).isEqualTo(200);
+        assertThat(deviceCookie(other)).doesNotContain(firstValue);
+        String notice = mailBox.awaitTextTo(email, "Novo acesso");
+        assertThat(notice).contains("Chrome no Windows").contains("203.0.113.x").doesNotContain("203.0.113.77")
+                .doesNotContain("golpe").doesNotContain("script").contains("/esqueci-senha");
+        Thread.sleep(300);
+        assertThat(mailBox.countTo(email, "Novo acesso")).as("só o aparelho novo avisou").isEqualTo(1);
+        assertThat(loginOn("malformado", email, PASSWORD).getStatus()).as("cookie malformado: aparelho novo").isEqualTo(200);
+        assertThat(mailBox.awaitCountTo(email, "Novo acesso", 2)).isEqualTo(2);
+    }
+
+    @Test
+    @DisplayName("Troca de senha (3.5d): senha atual errada conta como falha; 5 bloqueiam (429, nem confere) e avisam por e-mail; trocar avisa por e-mail")
+    void changePasswordFailuresAndNotices() throws Exception {
+        Session s = register();
+        for (int i = 0; i < 4; i++) {
+            assertError(call(put("/api/me/password"), s.token(), Map.of("currentPassword", "Errada12345", "newPassword", "Pirilampo9182")),
+                    400, "Invalid password");
+        }
+        MockHttpServletResponse changed = call(put("/api/me/password"), s.token(), Map.of("currentPassword", PASSWORD, "newPassword", "Pirilampo9182"));
+        assertThat(changed.getStatus()).isEqualTo(200);
+        assertThat(mailBox.awaitTextTo(s.email(), "foi trocada")).contains("/esqueci-senha");
+        String token = body(changed).get("accessToken").asString();
+        assertError(call(put("/api/me/password"), token, Map.of("currentPassword", "Errada12345", "newPassword", "Vagalume99881")),
+                400, "Invalid password");   // 4 + 1 sem o acerto zerar já bloquearia
+        for (int i = 0; i < 4; i++) call(put("/api/me/password"), token, Map.of("currentPassword", "Errada12345", "newPassword", "Vagalume99881"));
+        assertError(call(put("/api/me/password"), token, Map.of("currentPassword", "Pirilampo9182", "newPassword", "Vagalume99881")),
+                429, AuthService.LOCKED);
+        assertThat(login(s.email(), "Pirilampo9182", ip()).getStatus()).as("o bloqueio vale para o login também").isEqualTo(401);
+        assertThat(mailBox.awaitTextTo(s.email(), "bloqueada")).contains("15 minutos").contains("/esqueci-senha");
+
+        // bloqueio vencido: a troca volta a conferir; acertar zera a escada (o próximo bloqueio volta a 15 min)
+        clock.advance(java.time.Duration.ofMinutes(16));
+        token = refreshed(changed);   // o access token também venceu (15 min); a sessão continua pelo refresh
+        MockHttpServletResponse again = call(put("/api/me/password"), token, Map.of("currentPassword", "Pirilampo9182", "newPassword", "Vagalume99881"));
+        assertThat(again.getStatus()).isEqualTo(200);
+        String token2 = body(again).get("accessToken").asString();
+        for (int i = 0; i < 5; i++) call(put("/api/me/password"), token2, Map.of("currentPassword", "Errada12345", "newPassword", "Pirilampo9182"));
+        clock.advance(java.time.Duration.ofMinutes(15).plusSeconds(1));
+        token2 = refreshed(again);
+        assertThat(call(put("/api/me/password"), token2, Map.of("currentPassword", "Vagalume99881", "newPassword", "Pirilampo9182")).getStatus())
+                .as("15 min (1º degrau), não 30").isEqualTo(200);
+    }
+
+    private String refreshed(MockHttpServletResponse withCookie) throws Exception {
+        MockHttpServletResponse r = refresh(refreshCookie(withCookie));
+        assertThat(r.getStatus()).as(r.getContentAsString()).isEqualTo(200);
+        return body(r).get("accessToken").asString();
+    }
+
+    @Test
+    @DisplayName("Troca de senha no limite por IP da autenticação: estourou, 429 antes de conferir")
+    void changePasswordRateLimited() throws Exception {
+        Session s = register();
+        String ip = ip();
+        int last = 0;
+        for (int i = 0; i < 21; i++) {
+            last = call(put("/api/me/password"), s.token(), Map.of("currentPassword", "Errada12345", "newPassword", "Pirilampo9182"), ip).getStatus();
+            if (last == 429) break;
+        }
+        assertThat(last).isEqualTo(429);
+    }
+
+    @Test
+    @DisplayName("Só login e confirmação gravam o cookie do aparelho; a renovação da sessão, não")
+    void refreshDoesNotTouchDevice() throws Exception {
+        Session s = register();
+        MockHttpServletResponse r = refresh(s.refresh());
+        assertThat(r.getStatus()).isEqualTo(200);
+        assertThat(deviceCookie(r)).isNull();
+    }
 }

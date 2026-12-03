@@ -30,6 +30,10 @@ hora que deixam a cadeira vazia.
   em todos os aparelhos, desbloqueia a conta (bloqueada por tentativas erradas) e manda um aviso por e-mail. Até 3
   e-mails de redefinição por hora para o mesmo endereço.
 
+- **Avisos da conta (3.5d):** e-mail quando a senha é trocada, quando a conta é bloqueada por tentativas erradas e
+  quando alguém entra de um aparelho novo (com data, navegador, sistema e a rede aproximada). Errar a senha atual na
+  troca de senha conta como tentativa errada.
+
 ### Estabelecimento (dono)
 
 - Cadastro do estabelecimento: nome, link público (slug), fuso horário, endereço, contato.

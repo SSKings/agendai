@@ -20,7 +20,7 @@ import java.util.function.BiPredicate;
 
 /**
  * Limite por IP nas rotas sem login, por minuto, **no Redis**: vale entre todas as instâncias da API (ADR-007). IPv6
- * conta pelo bloco /64. Dois orçamentos separados: autenticação (cadastro, login, renovação — pequeno, contra força
+ * conta pelo bloco /64. Dois orçamentos separados: autenticação (cadastro, login, renovação, troca de senha — pequeno, contra força
  * bruta) e página pública (maior, contra robô varrendo a agenda); um não consome o do outro.
  * <p>
  * Redis fora do ar → deixa passar e registra (alerta): a garantia contra força bruta é o bloqueio por conta, no banco;
@@ -72,7 +72,8 @@ public class RateLimitFilter extends OncePerRequestFilter {
     }
 
     static boolean limited(String method, String path) {
-        return "POST".equals(method) && path.startsWith("/api/auth/") && !path.equals("/api/auth/logout");
+        return "POST".equals(method) && path.startsWith("/api/auth/") && !path.equals("/api/auth/logout")
+                || "PUT".equals(method) && path.equals("/api/me/password");   // confere a senha atual: força bruta com token
     }
 
     static boolean publicPage(String method, String path) {

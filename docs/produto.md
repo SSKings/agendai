@@ -16,6 +16,14 @@ hora que deixam a cadeira vazia.
 
 ## Funcionalidades do MVP
 
+### Conta da equipe
+
+- Cadastro do dono (com o estabelecimento), entrar, sair, trocar a senha.
+- **Esqueci a senha (3.5a):** na tela de entrar, a pessoa informa o e-mail e recebe um link (vale 30 minutos, uma vez
+  só) para criar uma senha nova; a tela responde igual com ou sem conta para o e-mail. Redefinir encerra as sessões
+  em todos os aparelhos, desbloqueia a conta (bloqueada por tentativas erradas) e manda um aviso por e-mail. Até 3
+  e-mails de redefinição por hora para o mesmo endereço.
+
 ### Estabelecimento (dono)
 
 - Cadastro do estabelecimento: nome, link público (slug), fuso horário, endereço, contato.

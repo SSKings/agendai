@@ -2,7 +2,8 @@
 
 const MESSAGES: Record<string, string> = {
   'Invalid email or password': 'E-mail ou senha incorretos.',
-  'Too many failed attempts. Try again later': 'Conta bloqueada por muitas tentativas. Tente de novo mais tarde.',
+  'Too many failed attempts. Try again later':
+    'Conta bloqueada por muitas tentativas. Tente de novo mais tarde ou use "Esqueci a senha" para desbloquear agora.',
   'Too many requests': 'Muitas tentativas seguidas. Aguarde um minuto.',
   'Email already in use': 'Este e-mail já tem cadastro.',
   'Password is too common. Choose a less predictable one': 'Senha muito comum. Escolha uma menos previsível.',
@@ -64,6 +65,7 @@ const MESSAGES: Record<string, string> = {
   'Invalid or expired invite': 'Convite inválido, já usado ou vencido. Peça um novo ao dono do estabelecimento.',
   'Already a member of this business': 'Você já faz parte deste estabelecimento.',
   'Professional is inactive': 'Ative o profissional antes de convidar.',
+  'Invalid or expired link': 'Link inválido, já usado ou vencido (vale 30 minutos). Peça um novo em "Esqueci a senha".',
   'Professional has no linked account': 'Esse profissional não tem conta vinculada.',
 }
 

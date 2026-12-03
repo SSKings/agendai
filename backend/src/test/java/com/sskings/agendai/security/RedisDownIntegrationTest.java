@@ -40,6 +40,23 @@ class RedisDownIntegrationTest extends IntegrationTest {
     }
 
     @Test
+    @DisplayName("Redis parado: \"esqueci a senha\" responde 503 para todos (sem o limite por e-mail não sai e-mail nenhum)")
+    void forgotNeedsRedis() throws Exception {
+        Session s = register();
+        var docker = DockerClientFactory.instance().client();
+        docker.pauseContainerCmd(redis.getContainerId()).exec();
+        try {
+            for (String email : new String[]{s.email(), email()}) {
+                var r = call(post("/api/auth/password/forgot"), null, Map.of("email", email));
+                assertThat(r.getStatus()).as(r.getContentAsString()).isEqualTo(503);
+                assertThat(body(r).get("message").asString()).isEqualTo("Busy, try again");
+            }
+        } finally {
+            docker.unpauseContainerCmd(redis.getContainerId()).exec();
+        }
+    }
+
+    @Test
     @DisplayName("Redis parado: a página pública não reserva (503 'tente de novo'), mas o painel continua agendando")
     void holdsNeedRedis() throws Exception {
         Session ana = register("Ana", email(), "Loja Sem Redis " + java.util.UUID.randomUUID().toString().substring(0, 6));

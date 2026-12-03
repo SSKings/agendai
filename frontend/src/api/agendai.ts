@@ -8,4 +8,6 @@ export const auth = {
   me: () => api.get<Me>('/api/me'),
   changePassword: (currentPassword: string, newPassword: string) =>
     api.put<AuthResponse>('/api/me/password', { currentPassword, newPassword }),
+  forgotPassword: (email: string) => api.post<void>('/api/auth/password/forgot', { email }),
+  resetPassword: (token: string, newPassword: string) => api.post<void>('/api/auth/password/reset', { token, newPassword }),
 }

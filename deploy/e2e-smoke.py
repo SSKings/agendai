@@ -248,6 +248,21 @@ def main():
     check("depois do logout: access token recusado", call("GET", "/api/me", b["accessToken"])[0] == 401)
     check("depois do logout: refresh recusado", refresh(cookie3)[0] == 401)
 
+    # ---- recuperação de senha (3.5a): pelo nginx (zona rígida do login), e-mail em segundo plano ----
+    if mailpit:
+        import re
+        import time
+        time.sleep(13)   # a zona "auth" do nginx (10/min, rajada de 5) já foi gasta pelos cadastros e logins acima
+        s, b, _ = call("POST", "/api/auth/password/forgot", body={"email": eve["user"]["email"]})
+        check("esqueci a senha: 202 sem corpo", s == 202 and b is None, s)
+        reset_mail = mailpit_text(mailpit, eve["user"]["email"], 'subject:"Redefinir sua senha"')
+        m = re.search(r"/redefinir-senha#([A-Za-z0-9_-]{43})", reset_mail or "")
+        check("o link de redefinir chega por e-mail (token no fragmento)", m is not None, reset_mail)
+        if m:
+            s, _, _ = call("POST", "/api/auth/password/reset", body={"token": m.group(1), "newPassword": "Pirilampo9182"})
+            check("redefinir pelo link: 204", s == 204, s)
+            check("redefinir encerra as sessões abertas", call("GET", "/api/me", eve["accessToken"])[0] == 401)
+
     # ---- entrada e borda ----
     s, _, _ = call("POST", "/api/auth/login", body={"email": me["email"], "password": PASSWORD, "role": "ADMIN"})
     check("campo desconhecido no JSON é recusado", s == 400, s)

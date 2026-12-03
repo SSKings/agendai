@@ -2,10 +2,13 @@ package com.sskings.agendai.auth;
 
 import com.sskings.agendai.auth.AuthDtos.AuthResponse;
 import com.sskings.agendai.auth.AuthDtos.ChangePasswordRequest;
+import com.sskings.agendai.auth.AuthDtos.ForgotPasswordRequest;
+import com.sskings.agendai.auth.AuthDtos.ResetPasswordRequest;
 import com.sskings.agendai.auth.AuthDtos.LoginRequest;
 import com.sskings.agendai.auth.AuthDtos.RegisterRequest;
 import com.sskings.agendai.common.ApiException;
 import com.sskings.agendai.security.CurrentUser;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpHeaders;
@@ -16,6 +19,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -28,6 +32,7 @@ public class AuthController {
 
     private final AuthService service;
     private final RefreshCookie cookie;
+    private final PasswordReset passwordReset;
 
     @PostMapping("/api/auth/register")
     public ResponseEntity<AuthResponse> register(@Valid @RequestBody RegisterRequest req) {
@@ -50,6 +55,22 @@ public class AuthController {
     public ResponseEntity<Void> logout() {
         service.logout(CurrentUser.get());
         return ResponseEntity.noContent().header(HttpHeaders.SET_COOKIE, cookie.cleared()).build();
+    }
+
+    /** Sempre 202, com ou sem conta para o e-mail: o link, quando há conta, chega por e-mail. */
+    @PostMapping("/api/auth/password/forgot")
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    public ResponseEntity<Void> forgotPassword(@Valid @RequestBody ForgotPasswordRequest req, HttpServletRequest http) {
+        passwordReset.forgot(req.email(), http.getRemoteAddr());
+        return ResponseEntity.accepted().build();
+    }
+
+    /** Senha nova pelo link do e-mail; depois, entrar de novo (todas as sessões foram encerradas). */
+    @PostMapping("/api/auth/password/reset")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public ResponseEntity<Void> resetPassword(@Valid @RequestBody ResetPasswordRequest req) {
+        passwordReset.reset(req.token(), req.newPassword());
+        return ResponseEntity.noContent().build();
     }
 
     @PutMapping("/api/me/password")

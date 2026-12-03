@@ -373,6 +373,19 @@
         "required" : [ "createdAt", "id", "name" ],
         "type" : "object"
       },
+      "ForgotPasswordRequest" : {
+        "properties" : {
+          "email" : {
+            "format" : "email",
+            "maxLength" : 150,
+            "minLength" : 0,
+            "pattern" : "^[\\x21-\\x7E]+$",
+            "type" : "string"
+          }
+        },
+        "required" : [ "email" ],
+        "type" : "object"
+      },
       "HoldRequest" : {
         "properties" : {
           "professionalId" : {
@@ -686,6 +699,22 @@
         "required" : [ "holdToken", "token" ],
         "type" : "object"
       },
+      "ResetPasswordRequest" : {
+        "properties" : {
+          "newPassword" : {
+            "minLength" : 1,
+            "pattern" : "^(?=.*\\p{L})(?=.*\\d).{8,72}$",
+            "type" : "string"
+          },
+          "token" : {
+            "maxLength" : 100,
+            "minLength" : 0,
+            "type" : "string"
+          }
+        },
+        "required" : [ "newPassword", "token" ],
+        "type" : "object"
+      },
       "ServiceRequest" : {
         "properties" : {
           "active" : {
@@ -946,6 +975,48 @@
         "responses" : {
           "200" : {
             "description" : "OK"
+          }
+        },
+        "tags" : [ "auth-controller" ]
+      }
+    },
+    "/api/auth/password/forgot" : {
+      "post" : {
+        "operationId" : "forgotPassword",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ForgotPasswordRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "202" : {
+            "description" : "Accepted"
+          }
+        },
+        "tags" : [ "auth-controller" ]
+      }
+    },
+    "/api/auth/password/reset" : {
+      "post" : {
+        "operationId" : "resetPassword",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ResetPasswordRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
           }
         },
         "tags" : [ "auth-controller" ]

@@ -11,7 +11,7 @@ atendimento. Cancelou? A vaga vai sozinha para quem está na lista de espera.
 > `main` o outbox transacional com RabbitMQ, o worker em processo separado (papéis `migrate`, `api` e `worker`) e a
 > operação dos eventos (alertas, reenvio da fila de falhas e limpeza — [docs/operacao.md](docs/operacao.md)), o
 > papel próprio do worker no banco e os lembretes por e-mail 24 h e 2 h antes, com descadastro; próximo passo:
-> WhatsApp. Ver
+> WhatsApp (depois das credenciais). Em andamento, a fase 3.5 (conta e acesso): recuperação de senha por e-mail. Ver
 > [docs/roadmap.md](docs/roadmap.md).
 
 ## Princípios (não negociáveis)

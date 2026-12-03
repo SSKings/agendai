@@ -38,6 +38,19 @@ public final class AuthDtos {
             @NotBlank @Size(max = 200) String currentPassword,
             @NotBlank @Pattern(regexp = PASSWORD_POLICY, message = "must have 8 to 72 characters, with letters and numbers") String newPassword) {}
 
+    /** "Esqueci a senha": só o e-mail (as mesmas regras do cadastro). */
+    public record ForgotPasswordRequest(
+            @NotBlank @Email @Size(max = 150) @Pattern(regexp = "^[\\x21-\\x7E]+$", message = "must use only ASCII characters") String email) {
+        public ForgotPasswordRequest {
+            email = normalizeEmail(email);
+        }
+    }
+
+    /** Redefinir pelo link do e-mail: o token (do fragmento da URL) e a senha nova, com a política do cadastro. */
+    public record ResetPasswordRequest(
+            @NotBlank @Size(max = 100) String token,
+            @NotBlank @Pattern(regexp = PASSWORD_POLICY, message = "must have 8 to 72 characters, with letters and numbers") String newPassword) {}
+
     /** "  Ana@X.com " e "ana@x.com" são a mesma conta. */
     static String normalizeEmail(String email) {
         return email == null ? null : email.strip().toLowerCase(Locale.ROOT);

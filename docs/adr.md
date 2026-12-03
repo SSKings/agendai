@@ -265,3 +265,20 @@ mostraria horário ocupado como livre.
 na leitura seguinte. Uma versão por estabelecimento renova também o que não mudou (escrita em um profissional renova
 os outros): simples e correto, ao custo de mais recálculos em estabelecimentos muito ativos — medir com o k6.
 
+## ADR-013 — E-mails da conta da equipe fora do outbox, em segundo plano na API
+
+**Contexto:** a recuperação de senha (3.5a) manda por e-mail um link que é uma credencial (quem o tem troca a senha
+da conta) e precisa responder igual, inclusive no tempo, com e sem conta para o endereço. O outbox (ADR-003) guarda o
+conteúdo do aviso no banco até publicar e o RabbitMQ o guarda em disco até entregar; além disso, ele é por
+estabelecimento (RLS), e a conta da equipe é global. Mandar o e-mail síncrono na requisição deixaria o tempo de
+resposta revelar quem tem conta (SMTP leva centenas de milissegundos; gravar o token, alguns) e uma falha do provedor
+viraria um 503 só para quem tem conta.
+**Decisão:** os e-mails da conta saem pela API numa fila curta em memória (`AccountMail`: duas linhas de envio, até
+100 na fila por instância; cheia, descarta com aviso). O "esqueci a senha" só conta os limites na requisição; procurar
+a conta, gravar o token (transação própria) e enviar acontecem na fila. Os avisos de algo que a requisição fez (senha
+redefinida) entram na fila só depois do commit. Falha do provedor vai para o log sem o endereço e não desfaz a
+operação. No banco fica só o hash do token (`account_tokens`). Só o módulo `auth` usa a fila (ArchUnit).
+**Consequência:** o tempo do "esqueci a senha" não depende de haver conta e o token não passa por disco nenhum além da
+caixa do destinatário. O preço: e-mail na fila se perde se a API cair antes de enviá-lo (a pessoa pede de novo) —
+aceitável para um pedido que o próprio usuário repete; não serve para avisos que precisam chegar (esses continuam no
+outbox).

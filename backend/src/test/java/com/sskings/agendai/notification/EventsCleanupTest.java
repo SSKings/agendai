@@ -110,6 +110,13 @@ class EventsCleanupTest extends IntegrationTest {
             }
             assertThat(cleanup.run()).isEqualTo(new EventsCleanup.Pass(false, 0, 0));
             assertThat(outboxHas(old)).isTrue();
+            // solta a trava antes de fechar: o fechamento da conexão não espera o servidor encerrar a sessão, e a
+            // próxima passada (logo abaixo) podia ainda encontrar a trava (falha intermitente no CI)
+            try (PreparedStatement release = other.prepareStatement("SELECT pg_advisory_unlock(?, hashtext(?))")) {
+                release.setInt(1, ClusterLock.APP);
+                release.setString(2, EventsCleanup.LOCK);
+                release.execute();
+            }
         }
         assertThat(out.getOut().split("Limpeza dos eventos", -1)).hasSize(before);
         assertThat(cleanup.run()).isEqualTo(new EventsCleanup.Pass(true, 1, 0));

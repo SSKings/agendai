@@ -46,17 +46,19 @@ public class EmailChanges {
     private final AccountTokenRepository tokens;
     private final AccountEmailLimits limits;
     private final AccountMail mail;
+    private final com.sskings.agendai.db.Audit audit;
     private final TransactionTemplate tx;
     private final Clock clock;
     private final String publicUrl;
 
     EmailChanges(AuthService auth, UserRepository users, AccountTokenRepository tokens, AccountEmailLimits limits,
-                 AccountMail mail, TransactionTemplate tx, Clock clock, @Value("${agendai.public-url}") String publicUrl) {
+                 AccountMail mail, com.sskings.agendai.db.Audit audit, TransactionTemplate tx, Clock clock, @Value("${agendai.public-url}") String publicUrl) {
         this.auth = auth;
         this.users = users;
         this.tokens = tokens;
         this.limits = limits;
         this.mail = mail;
+        this.audit = audit;
         this.tx = tx;
         this.clock = clock;
         this.publicUrl = publicUrl;
@@ -66,6 +68,7 @@ public class EmailChanges {
     public UserView changeName(User current, String name) {
         User user = users.findByIdForUpdate(current.getId()).orElseThrow(() -> ApiException.unauthorized("Authentication required"));
         user.setName(Texts.clean(name));
+        audit.record("account.name_changed", null, user.getId());
         return UserView.of(user);
     }
 
@@ -80,6 +83,7 @@ public class EmailChanges {
         if (!limits.allow(AccountEmailLimits.Kind.EMAIL_CHANGE, ip, newEmail)) return;
         UUID id = user.getId();
         String oldEmail = user.getEmail();
+        audit.record("account.email_change_requested", null, id);
         mail.prepareAndSend(() -> tx.execute(status -> prepare(id, oldEmail, newEmail)));
     }
 
@@ -142,6 +146,7 @@ public class EmailChanges {
                 Não foi você? Fale com o suporte do Agendaí e guarde este e-mail: ele prova que a conta estava neste \
                 endereço.
                 """.formatted(mask(token.getNewEmail()))));
+        audit.recordFor(user.getId(), "account.email_changed", user.getId());
         log.info("E-mail trocado: usuário {}", user.getId());
     }
 

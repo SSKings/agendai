@@ -48,13 +48,14 @@ public class PasswordReset {
     private final AccountEmailLimits limits;
     private final AccountMail mail;
     private final Signups signups;
+    private final com.sskings.agendai.db.Audit audit;
     private final PasswordEncoder encoder;
     private final TransactionTemplate tx;
     private final Clock clock;
     private final String publicUrl;
 
     PasswordReset(UserRepository users, AccountTokenRepository tokens, RefreshTokens refreshTokens, AccountEmailLimits limits,
-                  AccountMail mail, Signups signups, PasswordEncoder encoder, TransactionTemplate tx, Clock clock,
+                  AccountMail mail, Signups signups, com.sskings.agendai.db.Audit audit, PasswordEncoder encoder, TransactionTemplate tx, Clock clock,
                   @Value("${agendai.public-url}") String publicUrl) {
         this.users = users;
         this.tokens = tokens;
@@ -62,6 +63,7 @@ public class PasswordReset {
         this.limits = limits;
         this.mail = mail;
         this.signups = signups;
+        this.audit = audit;
         this.encoder = encoder;
         this.tx = tx;
         this.clock = clock;
@@ -125,6 +127,7 @@ public class PasswordReset {
 
                 Não foi você? Redefina a senha de novo agora em %s e confira quem tem acesso ao seu e-mail.
                 """.formatted(PublicLinks.app(publicUrl, FORGOT_PAGE))));
+        audit.recordFor(user.getId(), "account.password_reset", user.getId());
         log.info("Senha redefinida pelo link do e-mail: usuário {}", user.getId());
     }
 }

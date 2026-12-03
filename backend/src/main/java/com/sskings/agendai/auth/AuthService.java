@@ -50,12 +50,13 @@ public class AuthService {
     private final Signups signups;
     private final Devices devices;
     private final AccountNotices notices;
+    private final com.sskings.agendai.db.Audit audit;
     private final AgendaiProperties props;
     private final Clock clock;
     private final String dummyHash;
 
     public AuthService(UserRepository users, PasswordEncoder encoder, JwtService jwt, RefreshTokens refreshTokens,
-                       AccountTokenRepository accountTokens, Signups signups, Devices devices, AccountNotices notices, AgendaiProperties props, Clock clock) {
+                       AccountTokenRepository accountTokens, Signups signups, Devices devices, AccountNotices notices, com.sskings.agendai.db.Audit audit, AgendaiProperties props, Clock clock) {
         this.users = users;
         this.encoder = encoder;
         this.jwt = jwt;
@@ -64,6 +65,7 @@ public class AuthService {
         this.signups = signups;
         this.devices = devices;
         this.notices = notices;
+        this.audit = audit;
         this.props = props;
         this.clock = clock;
         this.dummyHash = encoder.encode("dummy-password-for-constant-time-0000");
@@ -124,6 +126,7 @@ public class AuthService {
                 .orElseThrow(() -> ApiException.badRequest(INVALID_LINK));
         if (!encoder.matches(password, user.getPasswordHash())) throw ApiException.badRequest(SIGNUP_PASSWORD);
         signups.complete(user, true);
+        audit.recordFor(user.getId(), "account.signup_confirmed", user.getId());
         return session(user).withDevice(devices.recognize(user, origin, false));
     }
 
@@ -160,6 +163,7 @@ public class AuthService {
         accountTokens.consumeAll(user.getId(), AccountToken.Purpose.PASSWORD_RESET, now);
         accountTokens.consumeAll(user.getId(), AccountToken.Purpose.EMAIL_CHANGE, now);   // e um pedido de troca de e-mail aberto
         notices.passwordChanged(user);
+        audit.record("account.password_changed", null, user.getId());
         return session(user);
     }
 
@@ -202,6 +206,7 @@ public class AuthService {
             user.setFailedLogins(0);
             log.warn("Conta {} bloqueada por {} min após {} falhas", user.getId(), lock.toMinutes(), props.login().maxFailures());
             notices.locked(user, lock);
+            audit.recordFor(user.getId(), "account.locked", user.getId());
         }
     }
 }

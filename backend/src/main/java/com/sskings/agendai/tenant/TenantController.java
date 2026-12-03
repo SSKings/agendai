@@ -40,6 +40,12 @@ public class TenantController {
         return service.updateProfile(id, body);
     }
 
+    /** As ações sensíveis mais recentes do estabelecimento (só o dono): só ids, códigos e a rede truncada. */
+    @GetMapping("/api/tenants/{id}/audit")
+    public java.util.List<AuditEntryView> audit(@PathVariable UUID id) {
+        return service.audit(id);
+    }
+
     @GetMapping("/api/tenants/{id}/policy")
     public TenantService.Policy policy(@PathVariable UUID id) {
         return service.policy(id);

@@ -41,8 +41,9 @@ public class CustomerPrivacy {
     private final BookingRepository bookings;
     private final CustomerRepository customers;
     private final Clock clock;
+    private final com.sskings.agendai.db.Audit audit;
 
-    @Transactional(readOnly = true)
+    @Transactional   // grava a linha da auditoria (3.5f): quem exportou os dados de quem
     public CustomerExport export(UUID tenantId, UUID customerId) {
         access.ownerReading(tenantId);   // leitura: sem a trava das escritas
         Customer c = customers.findByIdAndTenantId(customerId, tenantId).orElseThrow(() -> ApiException.notFound(NOT_FOUND));
@@ -57,6 +58,7 @@ public class CustomerPrivacy {
                 services.get(b.getServiceId()), professionals.get(b.getProfessionalId()), b.getStatus(), b.getSource(),
                 b.getPriceCents(), titular(c, b) ? b.getContactName() : null, titular(c, b) ? b.getContactEmail() : null,
                 b.getContactName() != null && !titular(c, b), b.getNote(), b.getCreatedAt())).toList();
+        audit.record("customer.exported", tenantId, customerId);
         return new CustomerExport(clock.instant(), tenants.get(tenantId).name(),
                 new ExportedCustomer(c.getId(), c.getName(), c.getPhone(), c.getEmail(), c.getCreatedAt(), c.getAnonymizedAt()),
                 exported, list.size() > MAX_EXPORTED);
@@ -89,6 +91,7 @@ public class CustomerPrivacy {
         }
         customers.anonymize(tenantId, customerId, now);
         bookings.forgetContact(tenantId, customerId, now);
+        audit.record("customer.erased", tenantId, customerId);
     }
 
 }

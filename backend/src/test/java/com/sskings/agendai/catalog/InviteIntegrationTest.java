@@ -92,6 +92,8 @@ class InviteIntegrationTest extends IntegrationTest {
         Shop s = shop();
         MockHttpServletResponse created = call(post(s.base() + "/professionals/" + s.joao() + "/invite"), s.owner().token(), null);
         JsonNode inv = body(created);
+        assertThat(ownerCount("SELECT count(*) FROM audit_log WHERE tenant_id = ?::uuid AND target_id = ?::uuid AND action = 'team.invite_created'",
+                s.owner().tenantId(), s.joao())).as("auditado (3.5f)").isEqualTo(1);
         String code = inv.get("code").asString();
         assertThat(Tokens.wellFormed(code)).isTrue();
         assertThat(inv.get("expiresAt").asString()).isEqualTo("2026-11-27T09:00:00Z");
@@ -331,6 +333,8 @@ class InviteIntegrationTest extends IntegrationTest {
         call(post(s.base() + "/bookings"), carlos.token(), booking(s.joao(), s.corte(), MONDAY + "T09:00"));
         assertError(call(delete(s.base() + "/professionals/" + s.joao() + "/account"), carlos.token(), null), 403, "Only owners can do this");
         assertThat(call(delete(s.base() + "/professionals/" + s.joao() + "/account"), s.owner().token(), null).getStatus()).isEqualTo(204);
+        assertThat(ownerCount("SELECT count(*) FROM audit_log WHERE tenant_id = ?::uuid AND action = 'team.member_removed'",
+                s.owner().tenantId())).as("auditado (3.5f)").isEqualTo(1);
         assertError(call(get(s.base() + "/bookings").param("from", MONDAY).param("to", MONDAY), carlos.token(), null), 404, "Tenant not found");
         assertThat(body(call(get("/api/me"), carlos.token(), null)).get("tenants").findValuesAsString("id")).doesNotContain(s.owner().tenantId());
         JsonNode joao = body(call(get(s.base() + "/professionals"), s.owner().token(), null)).get(1);

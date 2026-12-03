@@ -61,6 +61,7 @@ class DevicesTest {
         assertThat(AccountNotices.network("203.0.113.77")).isEqualTo("203.0.113.x");
         assertThat(AccountNotices.network("2001:db8:1:2::99")).isEqualTo("2001:0db8:0001:0002::/64");
         assertThat(AccountNotices.network("semponto")).isEqualTo("desconhecida");
+        assertThat(AccountNotices.network(null)).isEqualTo("desconhecida");
         verify(notices, never()).locked(any(), any());
     }
 

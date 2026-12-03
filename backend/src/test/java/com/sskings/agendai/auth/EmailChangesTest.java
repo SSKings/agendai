@@ -35,7 +35,7 @@ class EmailChangesTest {
     private final AccountEmailLimits limits = mock(AccountEmailLimits.class);
     private final AccountMail mail = mock(AccountMail.class);
     private final MutableClock clock = new MutableClock();
-    private final EmailChanges changes = new EmailChanges(auth, users, tokens, limits, mail, mock(TransactionTemplate.class), clock, "https://agendai.app");
+    private final EmailChanges changes = new EmailChanges(auth, users, tokens, limits, mail, mock(com.sskings.agendai.db.Audit.class), mock(TransactionTemplate.class), clock, "https://agendai.app");
 
     @Test
     @DisplayName("Conta apagada no meio da confirmação, ou o e-mail novo tomado entre a conferência e a gravação: o mesmo 400")

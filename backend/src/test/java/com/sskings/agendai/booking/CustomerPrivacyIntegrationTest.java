@@ -98,6 +98,8 @@ class CustomerPrivacyIntegrationTest extends IntegrationTest {
         online(s, "11:00", "11987654321", "bruno.novo@exemplo.com", "bruno lima");   // o próprio, com outro e-mail
         MockHttpServletResponse r = call(get(s.base() + "/customers/" + customer + "/export"), s.owner().token(), null);
         assertThat(r.getStatus()).as(r.getContentAsString()).isEqualTo(200);
+        assertThat(ownerCount("SELECT count(*) FROM audit_log WHERE tenant_id = ?::uuid AND target_id = ?::uuid AND action = 'customer.exported'",
+                s.owner().tenantId(), customer)).as("auditado (3.5f)").isEqualTo(1);
         assertThat(r.getContentAsString()).doesNotContain(other).doesNotContain("Carla");
         JsonNode e = body(r);
         assertThat(e.get("business").asString()).startsWith("Barbearia ");
@@ -177,6 +179,8 @@ class CustomerPrivacyIntegrationTest extends IntegrationTest {
                 .isEqualTo(200);
         assertThat(call(post(s.pub() + "/bookings/cancel"), null, Map.of("token", token)).getStatus()).isEqualTo(200);
         assertThat(call(delete(s.base() + "/customers/" + customer), s.owner().token(), null).getStatus()).isEqualTo(204);
+        assertThat(ownerCount("SELECT count(*) FROM audit_log WHERE tenant_id = ?::uuid AND target_id = ?::uuid AND action = 'customer.erased'",
+                s.owner().tenantId(), customer)).as("auditado (3.5f)").isEqualTo(1);
 
         for (JsonNode a : agenda(s)) {
             assertThat(a.get("customer").get("name").asString()).isEqualTo("Cliente removido");

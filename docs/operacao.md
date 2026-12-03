@@ -123,3 +123,16 @@ linhas): os limites por destino são fixos no código (mudar exige versão nova)
 limite por origem da página pública (`PUBLIC_RATE_LIMIT_PER_MINUTE`, `PUBLIC_RATE_LIMIT_PER_BUSINESS_MINUTE`), que
 segura um robô concentrado, não um distribuído.
 
+## Auditoria
+
+O log de ações sensíveis (`audit_log`, 3.5f) guarda só ids, o código da ação e a rede truncada; o dono de cada
+estabelecimento vê as 100 mais recentes pela API. O worker apaga o que passou de 180 dias a cada 6 h
+(`agendai.audit.every`), uma instância por vez; a passada que apagou algo deixa no log `Auditoria: N linhas com mais
+de 180 dias apagadas`. Para investigar além do que a API mostra, consulte como dono das tabelas (o login da API não
+lê a tabela):
+
+```bash
+dc exec -T db psql -U "$DATABASE_MIGRATION_USERNAME" -d agendai -c \
+  "SELECT created_at, action, actor_id, target_id, network FROM audit_log WHERE tenant_id = '<id>' ORDER BY created_at DESC LIMIT 50"
+```
+

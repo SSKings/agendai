@@ -132,5 +132,12 @@ class ArchitectureTest {
                 .should().dependOnClassesThat().resideInAnyPackage("..booking..", "..publicbooking..", "..catalog..", "..schedule..")
                 .check(APP);
     }
-}
 
+    @Test
+    @DisplayName("E-mail fora do outbox (fila em memória, ADR-013) só para a conta da equipe: avisos a clientes vão pelo outbox")
+    void accountMailOnlyForAccounts() {
+        classes().that().haveFullyQualifiedName(com.sskings.agendai.notification.AccountMail.class.getName())
+                .should().onlyBeAccessed().byClassesThat().resideInAnyPackage("..auth..", "..notification..")
+                .check(APP);
+    }
+}

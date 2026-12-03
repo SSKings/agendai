@@ -43,17 +43,19 @@ public class AuthService {
     private final PasswordEncoder encoder;
     private final JwtService jwt;
     private final RefreshTokens refreshTokens;
+    private final AccountTokenRepository accountTokens;
     private final TenantService tenants;
     private final AgendaiProperties props;
     private final Clock clock;
     private final String dummyHash;
 
     public AuthService(UserRepository users, PasswordEncoder encoder, JwtService jwt, RefreshTokens refreshTokens,
-                       TenantService tenants, AgendaiProperties props, Clock clock) {
+                       AccountTokenRepository accountTokens, TenantService tenants, AgendaiProperties props, Clock clock) {
         this.users = users;
         this.encoder = encoder;
         this.jwt = jwt;
         this.refreshTokens = refreshTokens;
+        this.accountTokens = accountTokens;
         this.tenants = tenants;
         this.props = props;
         this.clock = clock;
@@ -119,6 +121,8 @@ public class AuthService {
         user.setPasswordHash(encoder.encode(req.newPassword()));
         user.revokeTokens();
         refreshTokens.revokeAll(user.getId());
+        // quem trocou a senha por desconfiar do e-mail não deixa um link de redefinição valendo na caixa
+        accountTokens.consumeAll(user.getId(), AccountToken.Purpose.PASSWORD_RESET, clock.instant());
         return session(user);
     }
 

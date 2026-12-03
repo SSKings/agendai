@@ -18,6 +18,7 @@ export function LoginPage() {
         <Field label="Senha" type="password" autoComplete="current-password" required maxLength={200} value={password} onChange={(e) => setPassword(e.target.value)} />
         {error && <Alert>{error}</Alert>}
         <Submit busy={busy}>Entrar</Submit>
+        <p className="text-center text-sm"><Link className="text-indigo-600" to="/esqueci-senha">Esqueci a senha</Link></p>
       </form>
     </AuthCard>
   )

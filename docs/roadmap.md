@@ -8,7 +8,8 @@ desempenho da fase medidas. Nenhuma fase começa antes de a anterior estar merge
 | 0 — Fundação | Base do projeto e rede de proteção no CI | concluída (PR #1) |
 | 1 — Agenda | Serviços, profissionais, expediente, horários livres, agendamento sem conflito | concluída (PRs #6–#10) |
 | 2 — Agendamento público | Link público, reserva temporária, confirmação por código, cancelar/remarcar | concluída (PRs #11–#14) |
-| 3 — Eventos e notificações | Outbox, RabbitMQ, worker, lembretes | em andamento: 3a, 3b1 e 3b2 concluídas (PRs #15, #16, #18); 3c1 papel do worker no banco e 3c2 lembretes em PR; depois, 3d WhatsApp |
+| 3 — Eventos e notificações | Outbox, RabbitMQ, worker, lembretes | em andamento: 3a a 3d1 concluídas (PRs #15, #16, #18, #21, #25, #26); falta 3d2 WhatsApp (espera as credenciais da API oficial) |
+| 3.5 — Conta e acesso | Recuperar senha, confirmar e-mail, avisos e limites da conta, editar conta e estabelecimento, RLS por papel, auditoria, ciclo de vida, sessões por aparelho, TOTP, termos | em andamento: 3.5a recuperação de senha em PR |
 | 4 — Lista de espera e indicadores | Oferta de vaga, política de cancelamento, faltas, painel | |
 | 5 — Nuvem | Terraform na AWS, deploy contínuo, demo pública | |
 
@@ -86,6 +87,39 @@ lembrete, `List-Unsubscribe`; pendente o descadastro de um clique, `List-Unsubsc
 
 **Testes-chave:** RabbitMQ fora durante o agendamento → o aviso sai quando ele volta; evento entregue duas vezes →
 um e-mail só; várias instâncias → cada lembrete uma vez. **Desempenho:** evento → envio < 30 s.
+
+## Fase 3.5 — Conta e acesso
+
+Saiu de uma auditoria depois da 3d1: o essencial da conta da equipe que faltava antes de haver uso real. Exceção à
+regra "nenhuma fase começa antes de a anterior estar mergeada": a fase 3 fica aberta só pela 3d2 (WhatsApp), que
+espera as credenciais da API oficial. Em PRs pequenos, nesta ordem:
+
+- **3.5a** Recuperação de senha por e-mail (que também desbloqueia a conta): tokens de conta (só o hash, finalidade,
+  30 min, uso único); pedir responde sempre igual (sem revelar se o e-mail tem conta), com limite por origem e por
+  e-mail de destino; redefinir aplica a política de senha, encerra todas as sessões, zera o bloqueio e avisa por
+  e-mail; link com o token no fragmento da URL.
+- **3.5b** Confirmação de e-mail no cadastro e fim da enumeração de contas (resposta única no cadastro, aviso ao dono
+  real; conta não confirmada não publica página nem dispara e-mail a clientes; login de conta bloqueada com o mesmo
+  custo e resposta).
+- **3.5c** Abuso do e-mail do Agendaí: limite por e-mail de destino nos envios da página pública; nada de URL ou
+  domínio nos nomes que vão em e-mail; SPF/DKIM/DMARC documentados.
+- **3.5d** Avisos e limites da conta: e-mails de senha trocada, login de aparelho novo e conta bloqueada; limite e
+  contagem de falhas na troca de senha.
+- **3.5e** Trocar e-mail (confirmação no novo, aviso no antigo) e nome; editar o estabelecimento (nome, link, fuso,
+  contato).
+- **3.5f** RLS por papel (`app_role()`, políticas de `memberships`/`tenants` só para o dono) e log de auditoria das
+  ações sensíveis (sem dado pessoal, com retenção).
+- **3.5g** Ciclo de vida: excluir a conta e encerrar o estabelecimento (carência e exportação antes), sair da equipe,
+  exportar os dados do dono, transferir a propriedade, cadastro só de profissional.
+- **3.5h** Sessões por aparelho com revogação seletiva; TOTP opcional com códigos de recuperação; limpeza de refresh
+  tokens, tokens de conta, convites e bloqueios antigos; teste de que o log não leva dado pessoal.
+- **3.5i** Termos de uso e política de privacidade, aceite versionado no cadastro, papel de operador do Agendaí, canal
+  do titular.
+
+Depois da 3.5: backups cifrados com roteiro de restauração testado no CI (antes da nuvem, se houver uso real).
+
+**Testes-chave:** pedir o link responde igual com e sem conta; link vencido, usado ou de outra finalidade não vale;
+redefinir derruba todas as sessões; nenhum token em claro no banco.
 
 ## Fase 4 — Lista de espera e indicadores
 

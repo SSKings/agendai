@@ -14,6 +14,8 @@ import { PolicyPage } from './pages/PolicyPage'
 import { PublicBookingPage } from './pages/PublicBookingPage'
 import { LoginPage } from './pages/LoginPage'
 import { RegisterPage } from './pages/RegisterPage'
+import { ResetPasswordPage } from './pages/ResetPasswordPage'
+import { ForgotPasswordPage } from './pages/ForgotPasswordPage'
 import { RemindersPage } from './pages/RemindersPage'
 import { ServicesPage } from './pages/ServicesPage'
 import { TeamPage } from './pages/TeamPage'
@@ -36,6 +38,8 @@ export function App() {
       <Route path="/agendar/:slug" element={<PublicBookingPage />} />
       <Route path="/agendar/:slug/gerenciar" element={<ManageBookingPage />} />
       <Route path="/agendar/:slug/lembretes" element={<RemindersPage />} />
+      {/* link do e-mail de redefinir senha: sem renovar sessão (redefinir encerra todas) */}
+      <Route path="/redefinir-senha" element={<ResetPasswordPage />} />
       <Route path="*" element={<AuthProvider><StaffRoutes /></AuthProvider>} />
     </Routes>
   )
@@ -46,6 +50,7 @@ function StaffRoutes() {
     <Routes>
       <Route path="/entrar" element={<Gate need="out"><LoginPage /></Gate>} />
       <Route path="/cadastro" element={<Gate need="out"><RegisterPage /></Gate>} />
+      <Route path="/esqueci-senha" element={<Gate need="out"><ForgotPasswordPage /></Gate>} />
       <Route path="/convite" element={<AcceptInvitePage />} />
       <Route element={<Gate need="in"><Layout /></Gate>}>
         <Route index element={<HomePage />} />

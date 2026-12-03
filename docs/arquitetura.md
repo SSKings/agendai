@@ -39,8 +39,8 @@
 | `booking` | Agendamentos (criar, cancelar, atendido, falta; pela página: pendente → confirmado por código; pelo link pessoal: consultar, cancelar e remarcar até 3 vezes) e clientes (ADR-009); usa `catalog` (`offer`), `schedule` (`calendar`; implementa a porta `BusyPeriods`) e `tenant` (`TenantAccess`, `zoneOf`) — nenhum deles depende de `booking` (ArchUnit); os métodos da página e do link (`createPending`, `confirm`, `abandon`, `lookup`, `cancelByClient`, `rescheduleByClient`) só são chamados por `publicbooking`; LGPD (2d): exportar e anonimizar um cliente (só o dono, `CustomerPrivacy`) e a retenção (`CustomerRetention`, função `anonymize_stale_customers`, V9) |
 | `publicbooking` | Rotas públicas do cliente (sem login) em `/api/public/{link}`: leitura (2a), agendar (2b: reserva de 5 min no Redis — `Holds` —, pendente com código por e-mail, confirmação) e link pessoal (2c: consultar, cancelar, remarcar). Entra pelo guard `tenant.PublicAccess` (ADR-011); aplica a política do estabelecimento (`TenantService.policyOf`) por cima das regras do painel. Horários livres da página em cache no Redis (`SlotCache`, ADR-012); a reserva lê o banco |
 | `waitlist` | Lista de espera e oferta de vaga |
-| `notification` | E-mail (`Mailer`; SMTP do provedor, Mailpit em dev/teste/CI). O código de confirmação sai síncrono, fora da transação (falhou → o pendente expira e 503). Os avisos ao cliente vão pelo outbox (3a): `Outbox` grava na transação de quem os causou, `OutboxPublisher` publica no RabbitMQ com confirmação, `EmailWorker` envia de forma idempotente, com novas tentativas e fila de falhas (ADR-003 e emendas) |
-| `auth`, `security` | Login da equipe, tokens, limites, cabeçalhos |
+| `notification` | E-mail (`Mailer`; SMTP do provedor, Mailpit em dev/teste/CI). O código de confirmação sai síncrono, fora da transação (falhou → o pendente expira e 503). Os avisos ao cliente vão pelo outbox (3a): `Outbox` grava na transação de quem os causou, `OutboxPublisher` publica no RabbitMQ com confirmação, `EmailWorker` envia de forma idempotente, com novas tentativas e fila de falhas (ADR-003 e emendas). Os e-mails da conta da equipe (3.5a: link de redefinir senha, avisos) saem por `AccountMail`: fila em memória na API, fora da resposta e depois do commit, fora do outbox (ADR-013); só `auth` o usa (ArchUnit) |
+| `auth`, `security` | Login da equipe, tokens, limites, cabeçalhos; recuperação de senha por e-mail (3.5a: `PasswordReset`, tokens de conta em `account_tokens`, limites no Redis em `ForgotPasswordLimits`; o e-mail sai por `notification.AccountMail`, depois do commit, fora do outbox — ADR-013) |
 | `db`, `config`, `common` | Infraestrutura: variáveis do RLS na transação, configuração e validação de produção, erros padronizados. `DbSession.enterTenant` avisa (`TenantDataChanged`) depois do commit de toda escrita num estabelecimento |
 | `reporting` | Indicadores do painel |
 
@@ -52,8 +52,9 @@ token). A partir da fase 1 a regra fica mais estrita (pendências da revisão da
 
 ## Modelo de dados (núcleo)
 
-- `users` (conta da equipe, global: a mesma pessoa pode estar em vários estabelecimentos) e `refresh_tokens`
-  (só o hash, família, uso e revogação — ADR-005). Sem `tenant_id` nem RLS por natureza; nunca saem pela API a não
+- `users` (conta da equipe, global: a mesma pessoa pode estar em vários estabelecimentos), `refresh_tokens`
+  (só o hash, família, uso e revogação — ADR-005) e `account_tokens` (links mandados por e-mail: só o hash,
+  finalidade, validade de até 1 h, uso único — 3.5a). Sem `tenant_id` nem RLS por natureza; nunca saem pela API a não
   ser para o próprio usuário.
 - `tenants`, `memberships` (usuário × estabelecimento × papel), `professionals`, `services`, `professional_services`.
 - `working_hours` (por profissional e dia da semana, em minutos do dia no fuso local; a API troca a semana inteira

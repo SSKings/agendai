@@ -24,7 +24,7 @@ public class Tenant {
     @Column(nullable = false, length = 100)
     private String name;
 
-    @Column(nullable = false, length = 60, updatable = false)
+    @Column(nullable = false, length = 60)
     private String slug;
 
     @Column(name = "time_zone", nullable = false, length = 64)
@@ -43,12 +43,27 @@ public class Tenant {
     @Column(name = "booking_window_days", nullable = false)
     private int bookingWindowDays = 60;
 
+    /** Contato na página pública (V19): telefone só com dígitos e endereço, opcionais. */
+    @Column(name = "contact_phone", length = 13)
+    private String contactPhone;
+
+    @Column(length = 200)
+    private String address;
+
     public Tenant(String name, String slug, String timeZone, Instant createdAt) {
         this.id = UUID.randomUUID();
         this.name = name;
         this.slug = slug;
         this.timeZone = timeZone;
         this.createdAt = createdAt;
+    }
+
+    void changeProfile(String name, String slug, String timeZone, String contactPhone, String address) {
+        this.name = name;
+        this.slug = slug;
+        this.timeZone = timeZone;
+        this.contactPhone = contactPhone;
+        this.address = address;
     }
 
     void changePolicy(int minNoticeMinutes, int cancelUntilHours, int bookingWindowDays) {

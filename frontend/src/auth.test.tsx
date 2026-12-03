@@ -213,6 +213,15 @@ describe('área logada', () => {
     expect(screen.getByLabelText('Nova senha')).toHaveValue('')
   })
 
+  it('trocar senha com a conta bloqueada por tentativas erradas: mensagem com o caminho para desbloquear', async () => {
+    mockApi(logged({ 'PUT /api/me/password': [429, { status: 429, message: 'Too many failed attempts. Try again later' }] }))
+    renderApp('/conta')
+    await userEvent.type(await screen.findByLabelText('Senha atual'), 'Antiga123')
+    await userEvent.type(screen.getByLabelText('Nova senha'), 'Cadeira-Azul-77')
+    await userEvent.click(screen.getByRole('button', { name: 'Trocar senha' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Muitas tentativas erradas: a conta foi bloqueada')
+  })
+
   it('trocar senha: nova fora da regra avisa sem enviar; senha atual errada mostra o erro da API', async () => {
     const m = mockApi(logged({ 'PUT /api/me/password': [400, { status: 400, message: 'Invalid password' }] }))
     renderApp('/conta')

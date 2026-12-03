@@ -110,6 +110,12 @@ abaixo de 100% esconde exatamente os ramos de segurança (limpeza de memória, r
 SameSite=Strict`, de uso único com rotação; reuso de um refresh já trocado revoga a família inteira (sinal de roubo).
 **Consequência:** um XSS não consegue levar uma sessão de longa duração; o front renova o token em segundo plano.
 
+**Emenda (3.5d) — cookie do aparelho:** além do refresh, o login (e a confirmação do cadastro) grava um segundo cookie,
+`agendai_device` (256 bits aleatórios, HttpOnly, Secure, SameSite=Strict, Path=/api/auth, 400 dias), que não é
+credencial: só identifica o navegador para avisar o dono de um login de aparelho novo. No banco, só o SHA-256 por conta
+(`known_devices`, até 20). Não é apagado no logout (o aparelho continua conhecido). A 3.5h (sessões por aparelho) decide
+se as famílias de refresh passam a se ligar a ele.
+
 ## ADR-006 — Isolamento entre estabelecimentos em três camadas, com Row-Level Security
 
 **Contexto:** vazamento entre estabelecimentos é o pior incidente possível para o produto.

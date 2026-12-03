@@ -6,6 +6,7 @@ import { GENERIC_ERROR, PASSWORD_RULE, translate } from './messages'
 describe('mensagens', () => {
   it('traduz as conhecidas; desconhecida ou vazia vira texto genérico (nada técnico na tela)', () => {
     expect(translate('Password does not match the signup')).toBe('A senha não confere com a escolhida no cadastro.')
+    expect(translate('Too many failed attempts. Try again later')).toMatch(/^Muitas tentativas erradas/)
     expect(translate('Too many emails to this address')).toMatch(/^Já enviamos muitos códigos/)
     expect(translate('org.postgresql.util.PSQLException')).toBe(GENERIC_ERROR)
     expect(translate(undefined)).toBe(GENERIC_ERROR)

@@ -36,6 +36,8 @@ public class AuthService {
 
     static final String INVALID_LOGIN = "Invalid email or password";
     static final String INVALID_LINK = PasswordReset.INVALID_LINK;
+    /** Só na troca de senha (quem está logado já sabe que a conta existe); o login responde o 401 genérico. */
+    static final String LOCKED = "Too many failed attempts. Try again later";
     static final String SIGNUP_PASSWORD = "Password does not match the signup";
     static final Duration MAX_LOCK = Duration.ofHours(24);
 
@@ -45,25 +47,37 @@ public class AuthService {
     private final RefreshTokens refreshTokens;
     private final AccountTokenRepository accountTokens;
     private final Signups signups;
+    private final Devices devices;
+    private final AccountNotices notices;
     private final AgendaiProperties props;
     private final Clock clock;
     private final String dummyHash;
 
     public AuthService(UserRepository users, PasswordEncoder encoder, JwtService jwt, RefreshTokens refreshTokens,
-                       AccountTokenRepository accountTokens, Signups signups, AgendaiProperties props, Clock clock) {
+                       AccountTokenRepository accountTokens, Signups signups, Devices devices, AccountNotices notices, AgendaiProperties props, Clock clock) {
         this.users = users;
         this.encoder = encoder;
         this.jwt = jwt;
         this.refreshTokens = refreshTokens;
         this.accountTokens = accountTokens;
         this.signups = signups;
+        this.devices = devices;
+        this.notices = notices;
         this.props = props;
         this.clock = clock;
         this.dummyHash = encoder.encode("dummy-password-for-constant-time-0000");
     }
 
-    /** Resposta para o corpo + refresh token para o cookie. */
-    public record Session(AuthResponse response, String refreshToken) {}
+    /** Resposta para o corpo + refresh token para o cookie (+ o cookie do aparelho, quando entra por login). */
+    public record Session(AuthResponse response, String refreshToken, String device) {
+        Session(AuthResponse response, String refreshToken) {
+            this(response, refreshToken, null);
+        }
+
+        Session withDevice(String device) {
+            return new Session(response, refreshToken, device);
+        }
+    }
 
     /**
      * Mesma resposta (401 genérico) e mesmo custo (um BCrypt) para: e-mail inexistente, senha errada, conta bloqueada
@@ -71,7 +85,7 @@ public class AuthService {
      * errada fora do bloqueio; o bloqueio vencido recomeça a contagem.
      */
     @Transactional(noRollbackFor = ApiException.class)   // a falha contada precisa ser gravada mesmo com o 401
-    public Session login(LoginRequest req) {
+    public Session login(LoginRequest req, Devices.Origin origin) {
         // o BCrypt antes de qualquer trava: dois logins simultâneos no mesmo e-mail não esperam um pelo outro (a
         // espera diria que a conta existe) e nenhuma conexão fica presa numa linha durante o hash
         UserRepository.Credentials found = users.credentialsOf(req.email()).orElse(null);
@@ -90,7 +104,7 @@ public class AuthService {
         user.setFailedLogins(0);
         user.setLockCount(0);
         user.setLockedUntil(null);
-        return session(user);
+        return session(user).withDevice(devices.recognize(user, origin, true));
     }
 
     /**
@@ -98,7 +112,7 @@ public class AuthService {
      * mesmo 400; senha errada: 400 próprio (quem tem o link é o dono do e-mail; não há o que esconder dele).
      */
     @Transactional
-    public Session confirmEmail(String raw, String password) {
+    public Session confirmEmail(String raw, String password, Devices.Origin origin) {
         if (!Tokens.wellFormed(raw)) throw ApiException.badRequest(INVALID_LINK);
         String hash = Tokens.sha256(raw);
         UUID owner = accountTokens.findUserIdByHash(hash).orElseThrow(() -> ApiException.badRequest(INVALID_LINK));
@@ -109,7 +123,7 @@ public class AuthService {
                 .orElseThrow(() -> ApiException.badRequest(INVALID_LINK));
         if (!encoder.matches(password, user.getPasswordHash())) throw ApiException.badRequest(SIGNUP_PASSWORD);
         signups.complete(user, true);
-        return session(user);
+        return session(user).withDevice(devices.recognize(user, origin, false));
     }
 
     @Transactional(noRollbackFor = ApiException.class)   // a revogação por reuso precisa ser gravada com o 401
@@ -126,10 +140,22 @@ public class AuthService {
         refreshTokens.revokeAll(user.getId());
     }
 
-    @Transactional
+    /**
+     * Troca de senha logado: a senha atual errada conta como falha de login (sem isso, um token de acesso roubado
+     * testaria senhas sem bloqueio nenhum) e, com a conta bloqueada, nem confere; trocou → aviso por e-mail.
+     */
+    @Transactional(noRollbackFor = ApiException.class)   // a falha contada precisa ser gravada mesmo com o 400
     public Session changePassword(User current, ChangePasswordRequest req) {
-        User user = reload(current.getId());
-        if (!encoder.matches(req.currentPassword(), user.getPasswordHash())) throw ApiException.badRequest("Invalid password");
+        User user = users.findByIdForUpdate(current.getId()).orElseThrow(() -> ApiException.unauthorized("Authentication required"));
+        Instant now = clock.instant();
+        if (user.getLockedUntil() != null && user.getLockedUntil().isAfter(now)) throw ApiException.tooManyRequests(LOCKED);
+        if (!encoder.matches(req.currentPassword(), user.getPasswordHash())) {
+            registerFailure(user, now);
+            throw ApiException.badRequest("Invalid password");
+        }
+        user.setFailedLogins(0);       // acertou a senha atual: como no login, a escada do bloqueio recomeça
+        user.setLockCount(0);
+        user.setLockedUntil(null);
         if (encoder.matches(req.newPassword(), user.getPasswordHash())) {
             throw ApiException.badRequest("New password must be different from the current one");
         }
@@ -138,7 +164,8 @@ public class AuthService {
         user.revokeTokens();
         refreshTokens.revokeAll(user.getId());
         // quem trocou a senha por desconfiar do e-mail não deixa um link de redefinição valendo na caixa
-        accountTokens.consumeAll(user.getId(), AccountToken.Purpose.PASSWORD_RESET, clock.instant());
+        accountTokens.consumeAll(user.getId(), AccountToken.Purpose.PASSWORD_RESET, now);
+        notices.passwordChanged(user);
         return session(user);
     }
 
@@ -160,6 +187,7 @@ public class AuthService {
             user.setLockedUntil(now.plus(lock));
             user.setFailedLogins(0);
             log.warn("Conta {} bloqueada por {} min após {} falhas", user.getId(), lock.toMinutes(), props.login().maxFailures());
+            notices.locked(user, lock);
         }
     }
 }

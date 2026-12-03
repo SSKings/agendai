@@ -3,6 +3,8 @@
 const MESSAGES: Record<string, string> = {
   'Invalid email or password':
     'E-mail ou senha incorretos. Acabou de se cadastrar? Confirme pelo link do e-mail. Muitas tentativas erradas bloqueiam a conta por um tempo: "Esqueci a senha" desbloqueia na hora.',
+  'Too many failed attempts. Try again later':
+    'Muitas tentativas erradas: a conta foi bloqueada por um tempo. Use "Esqueci a senha" para desbloquear agora.',
   'Too many requests': 'Muitas tentativas seguidas. Aguarde um minuto.',
   'Too many emails to this address': 'Já enviamos muitos códigos para este e-mail. Tente de novo mais tarde ou use outro endereço.',
   'Already owns a business': 'Você já tem um estabelecimento.',

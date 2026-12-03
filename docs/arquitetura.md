@@ -56,7 +56,8 @@ token). A partir da fase 1 a regra fica mais estrita (pendências da revisão da
   confirmar, `pending_business_name` — 3.5b), `refresh_tokens`
   (só o hash, família, uso e revogação — ADR-005) e `account_tokens` (links mandados por e-mail: só o hash,
   finalidade, validade curta por finalidade — redefinir senha até 1 h, confirmar cadastro até 48 h no banco —, uso único;
-  3.5a e 3.5b). Sem `tenant_id` nem RLS por natureza; nunca saem pela API a não
+  3.5a e 3.5b) e `known_devices` (aparelhos em que a conta já entrou: só o hash do cookie do aparelho, 20 por conta —
+  3.5d). Sem `tenant_id` nem RLS por natureza; nunca saem pela API a não
   ser para o próprio usuário.
 - `tenants`, `memberships` (usuário × estabelecimento × papel), `professionals`, `services`, `professional_services`.
 - `working_hours` (por profissional e dia da semana, em minutos do dia no fuso local; a API troca a semana inteira

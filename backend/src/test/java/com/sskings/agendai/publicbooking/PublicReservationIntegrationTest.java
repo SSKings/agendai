@@ -280,6 +280,47 @@ class PublicReservationIntegrationTest extends IntegrationTest {
         assertThat(hold(s, "09:00", ip()).getStatus()).as("e a reserva do Redis foi liberada").isEqualTo(201);
     }
 
+    @Test
+    @DisplayName("Limite por e-mail de destino (3.5c): 5 códigos por hora e 10 por dia para a mesma caixa (variações do endereço contam juntas, somando estabelecimentos); acima, 429 sem segurar o horário; recusa não gasta a cota")
+    void destinationLimit() throws Exception {
+        Shop a = shop();
+        Shop b = shop();
+        String user = "u" + UUID.randomUUID().toString().substring(0, 8);
+        String[] aliases = {user + "@teste.com", user.toUpperCase() + "@TESTE.com", user + "+agenda@teste.com", user + "+2@teste.com", user + "+x@teste.com"};
+        int n = 0;
+        for (String time : new String[]{"09:00", "09:45", "10:30"}) assertThat(book(a, holdToken(a, time), aliases[n++]).getStatus()).isEqualTo(201);
+        for (String time : new String[]{"09:00", "09:45"}) assertThat(book(b, holdToken(b, time), aliases[n++]).getStatus()).isEqualTo(201);
+        String held = holdToken(b, "10:30");
+        assertError(book(b, held, user + "+6@teste.com"), 429, MailDestinationLimit.TOO_MANY);
+        assertThat(book(b, held, email()).getStatus()).as("recusado antes de gastar a reserva: com outro endereço, segue").isEqualTo(201);
+        String who = com.sskings.agendai.common.EmailKeys.limitKey(user + "@teste.com");
+        long now = clock.instant().getEpochSecond();
+        assertThat(redis.getExpire(MailDestinationLimit.hourKey(who, now))).as("a chave expira sozinha").isPositive();
+        assertThat(redis.opsForValue().get(MailDestinationLimit.dayKey(who, now))).as("a recusa não contou no dia").isEqualTo("5");
+
+        clock.advance(java.time.Duration.ofHours(1));
+        Shop c = shop();
+        for (String time : new String[]{"09:00", "09:45", "10:30", "11:15"}) assertThat(book(c, holdToken(c, time), user + "@teste.com").getStatus()).isEqualTo(201);
+        assertThat(book(a, holdToken(a, "11:15"), user + "@teste.com").getStatus()).isEqualTo(201);
+        clock.advance(java.time.Duration.ofHours(1));
+        assertError(book(b, holdToken(b, "11:15"), user + "@teste.com"), 429, MailDestinationLimit.TOO_MANY);
+        assertThat(redis.opsForValue().get(MailDestinationLimit.dayKey(who, now))).as("teto do dia: 10 (os 5 de cada hora)").isEqualTo("10");
+    }
+
+    @Test
+    @DisplayName("Nome do cliente com link ou e-mail: 400 (o nome não vira phishing num e-mail do Agendaí)")
+    void noLinksInCustomerName() throws Exception {
+        Shop s = shop();
+        String hold = holdToken(s, "09:00");
+        for (String bad : new String[]{"Ganhe em exemplo.com", "www.golpe", "https://x", "carla@x"}) {
+            MockHttpServletResponse r = call(post(s.pub() + "/bookings"), null, Map.of("holdToken", hold,
+                    "customer", Map.of("name", bad, "phone", "11987654321", "email", "c@x.com")));
+            assertError(r, 400, "Validation failed");
+            assertThat(body(r).get("errors").get(0).asString()).isEqualTo("customer.name: must not contain links or email addresses");
+        }
+        assertThat(book(s, hold, email()).getStatus()).isEqualTo(201);
+    }
+
     String agendaIdOf(Shop s, String status) throws Exception {
         for (JsonNode b : body(call(get(s.base() + "/bookings").param("from", MONDAY).param("to", MONDAY), s.owner().token(), null)).get("bookings")) {
             if (b.get("status").asString().equals(status)) return b.get("id").asString();

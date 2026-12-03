@@ -89,3 +89,37 @@ use o `rabbitmqctl` de dentro do container do broker — não crie usuário à m
 ```bash
 dc exec rabbitmq rabbitmqctl list_queues name messages consumers
 ```
+
+## E-mail: remetente autenticado (SPF, DKIM, DMARC)
+
+O Agendaí manda e-mail em nome do próprio domínio (`MAIL_FROM`, padrão `nao-responda@agendai.app`) para endereços
+digitados por qualquer pessoa (código de confirmação, cadastro, redefinição de senha). Sem autenticação do remetente,
+esses e-mails caem no spam e qualquer um forja o nosso domínio. Antes de abrir para uso real, no DNS do domínio do
+`MAIL_FROM`:
+
+1. **SPF** — autoriza só o provedor de SMTP a mandar pelo domínio. Registro TXT na raiz (ou no subdomínio do
+   remetente), com o `include` que o provedor indicar e `-all` no fim (recusa o resto):
+   `v=spf1 include:<spf-do-provedor> -all`. Um único registro SPF por nome; no máximo 10 consultas de DNS.
+2. **DKIM** — o provedor assina cada e-mail; publique a chave pública que ele gerar (TXT ou CNAME em
+   `<seletor>._domainkey.<domínio>`), de 2048 bits. Troque a chave uma vez por ano (seletor novo, antigo removido
+   depois de alguns dias).
+3. **DMARC** — diz aos destinatários o que fazer com e-mail que falha no SPF/DKIM alinhados ao domínio do `From`.
+   Comece observando, depois endureça:
+   - `_dmarc.<domínio>` TXT `v=DMARC1; p=none; rua=mailto:<caixa-de-relatórios>` por 2 a 4 semanas, lendo os
+     relatórios (confira que só o provedor aparece como origem legítima). Alinhamento relaxado (o padrão): o
+     Return-Path do provedor costuma ficar num subdomínio de bounce, e com `aspf=s` o SPF nunca alinharia — só use o
+     estrito se configurar no provedor um MAIL FROM (Return-Path) no próprio domínio e o DKIM com `d=` igual ao do
+     `From`;
+   - depois `p=quarantine`, e por fim `p=reject`.
+4. Confira com o próprio provedor e com um teste externo (cabeçalho `Authentication-Results` de um e-mail recebido:
+   `dkim=pass` e `dmarc=pass`; `spf=pass` vale para o domínio do Return-Path).
+
+Do lado da aplicação (3.5c): o `MAIL_FROM` precisa ser do domínio autenticado (o provedor recusa ou o DMARC reprova
+se não for); nomes com link ou e-mail são recusados (`@NoLinks`) e cada caixa (variações como `ana+x@` contam juntas) recebe no
+máximo 5 códigos por hora e 10 por dia da página pública (`MailDestinationLimit`), mais os limites do cadastro e do
+"esqueci a senha". Cada recusa por esse limite deixa no log a linha `Limite de e-mails por destino atingido na página
+pública` (sem endereço). Se aparecer abuso (relatório DMARC com volume estranho, reclamação do provedor, muitas dessas
+linhas): os limites por destino são fixos no código (mudar exige versão nova); o que dá para ajustar na hora é o
+limite por origem da página pública (`PUBLIC_RATE_LIMIT_PER_MINUTE`, `PUBLIC_RATE_LIMIT_PER_BUSINESS_MINUTE`), que
+segura um robô concentrado, não um distribuído.
+

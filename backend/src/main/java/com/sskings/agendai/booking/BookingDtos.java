@@ -1,5 +1,6 @@
 package com.sskings.agendai.booking;
 
+import com.sskings.agendai.common.NoLinks;
 import com.sskings.agendai.common.PlainText;
 import com.sskings.agendai.common.Texts;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -24,7 +25,7 @@ public final class BookingDtos {
     static final String PHONE = "[0-9 ()+.\\-]{10,25}";
 
     public record CustomerInput(
-            @NotBlank @Size(max = 100) @PlainText String name,
+            @NotBlank @Size(max = 100) @PlainText @NoLinks String name,
             @NotBlank @Pattern(regexp = PHONE) String phone,
             @Email @Size(max = 254) @PlainText String email) {
         public CustomerInput {

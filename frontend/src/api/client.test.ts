@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ApiError, api, getAccessToken, onSessionEnded, refreshSession, setAccessToken } from './client'
 import { NO_SESSION, mockApi, session } from '../test/mockApi'
+import { NO_LINKS } from '../lib/messages'
 
 const EXPIRED: [number, unknown] = [401, { status: 401, message: 'Authentication required' }]
 
@@ -92,6 +93,11 @@ describe('cliente da API', () => {
     setAccessToken('velho')
     await expect(api.get('/api/me')).rejects.toMatchObject({ status: 401 })
     expect(getAccessToken()).toBeNull()
+  })
+
+  it('nome com link: mensagem própria em vez de "confira os campos"', async () => {
+    mockApi({ 'POST /api/x': [400, { status: 400, message: 'Validation failed', errors: ['name: must not contain links or email addresses'] }] })
+    await expect(api.post('/api/x', {})).rejects.toMatchObject({ message: NO_LINKS, errors: ['name: must not contain links or email addresses'] })
   })
 
   it('401 sem token (senha errada no login) não tenta renovar', async () => {

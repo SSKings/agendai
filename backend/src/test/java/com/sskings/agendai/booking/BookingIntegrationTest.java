@@ -238,6 +238,10 @@ class BookingIntegrationTest extends IntegrationTest {
         Map<String, Object> badName = booking(s.joao(), s.corte(), MONDAY + "T09:00", "11987654321");
         ((Map<String, Object>) badName.get("customer")).put("name", "Carla\u0000");
         assertError(call(post(url), s.owner().token(), badName), 400, "Validation failed");
+        ((Map<String, Object>) badName.get("customer")).put("name", "Carla exemplo.com");
+        var link = call(post(url), s.owner().token(), badName);
+        assertError(link, 400, "Validation failed");
+        assertThat(body(link).get("errors").get(0).asString()).isEqualTo("customer.name: must not contain links or email addresses");
         Map<String, Object> longNote = booking(s.joao(), s.corte(), MONDAY + "T09:00", "11987654321");
         longNote.put("note", "x".repeat(201));
         assertError(call(post(url), s.owner().token(), longNote), 400, "Validation failed");

@@ -197,6 +197,9 @@ class PasswordResetIntegrationTest extends IntegrationTest {
         assertThat(body(created).get("role").asString()).isEqualTo("OWNER");
         assertError(call(post("/api/tenants"), token, Map.of("businessName", "Segundo")), 409, "Already owns a business");
         assertThat(call(post("/api/tenants"), token, Map.of("businessName", "Bar\u0000ra")).getStatus()).isEqualTo(400);
+        var link = call(post("/api/tenants"), token, Map.of("businessName", "loja.app"));
+        assertThat(link.getStatus()).as("sem link").isEqualTo(400);
+        assertThat(body(link).get("errors").get(0).asString()).isEqualTo("businessName: must not contain links or email addresses");
         assertThat(call(post("/api/tenants"), null, Map.of("businessName", "Sem login")).getStatus()).isEqualTo(401);
     }
 

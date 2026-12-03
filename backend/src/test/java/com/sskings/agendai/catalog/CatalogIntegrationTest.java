@@ -88,11 +88,11 @@ class CatalogIntegrationTest extends IntegrationTest {
     }
 
     @Test
-    @DisplayName("Serviço: duração de 5 a 480 min, intervalo de 0 a 120, preço não negativo, nome sem caracteres de controle")
+    @DisplayName("Serviço: duração de 5 a 480 min, intervalo de 0 a 120, preço não negativo, nome sem caracteres de controle nem link")
     void serviceValidation() throws Exception {
         Session ana = register();
         for (Map<String, Object> bad : List.of(service("A", 4, 0), service("A", 481, 0), service("A", 30, -1), service(" ", 30, 0),
-                service("Corte\u0000falso", 30, 0), service("x".repeat(101), 30, 0))) {
+                service("Corte\u0000falso", 30, 0), service("x".repeat(101), 30, 0), service("Promo em golpe.com", 30, 0))) {
             assertError(call(post(services(ana)), ana.token(), bad), 400, "Validation failed");
         }
         Map<String, Object> buffer = service("A", 30, 0);
@@ -102,6 +102,13 @@ class CatalogIntegrationTest extends IntegrationTest {
         extra.put("tenantId", UUID.randomUUID().toString());
         assertError(call(post(services(ana)), ana.token(), extra), 400, "Malformed JSON request");
         assertThat(call(post(services(ana)), ana.token(), service("Limite", 480, 0)).getStatus()).isEqualTo(201);
+        String corte = body(call(get(services(ana)), ana.token(), null)).get(0).get("id").asString();
+        var linkPro = call(post("/api/tenants/" + ana.tenantId() + "/professionals"), ana.token(),
+                Map.of("name", "João www.golpe", "active", true, "serviceIds", List.of(corte)));
+        assertError(linkPro, 400, "Validation failed");
+        assertThat(body(linkPro).get("errors").get(0).asString()).isEqualTo("name: must not contain links or email addresses");
+        var linkService = call(post(services(ana)), ana.token(), service("Promo em golpe.com", 30, 0));
+        assertThat(body(linkService).get("errors").get(0).asString()).isEqualTo("name: must not contain links or email addresses");
         Map<String, Object> top = service("x".repeat(100), 30, 10_000_000);
         top.put("bufferMinutes", 120);
         assertThat(call(post(services(ana)), ana.token(), top).getStatus()).as("limites exatos aceitos").isEqualTo(201);

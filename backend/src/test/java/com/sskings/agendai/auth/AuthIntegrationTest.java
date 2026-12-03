@@ -155,6 +155,13 @@ class AuthIntegrationTest extends IntegrationTest {
             assertThat(r.getStatus()).as("caractere de controle").isEqualTo(400);
             assertThat(body(r).get("errors").get(0).asString()).isEqualTo("businessName: must not contain control characters");
         }
+        for (String field : new String[]{"name", "businessName"}) {
+            Map<String, Object> link = registerBody(email(), PASSWORD);
+            link.put(field, "Promoção em https://golpe");
+            MockHttpServletResponse r = call(post("/api/auth/register"), null, link);
+            assertThat(r.getStatus()).as("link no " + field).isEqualTo(400);
+            assertThat(body(r).get("errors").get(0).asString()).isEqualTo(field + ": must not contain links or email addresses");
+        }
         Map<String, Object> noBusiness = registerBody(email(), PASSWORD);
         noBusiness.put("businessName", " ");
         MockHttpServletResponse blank = call(post("/api/auth/register"), null, noBusiness);

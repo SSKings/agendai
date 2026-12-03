@@ -125,7 +125,7 @@ class PasswordResetTest {
         when(redis.opsForValue()).thenReturn(ops);
         long hour = clock.instant().getEpochSecond() / 3600;
         String ipKey = "rl:forgot:ip:2001:0db8:0001:0002::/64:" + hour;
-        String emailKey = "rl:forgot:e:" + Tokens.sha256("a@x.com") + ":" + hour;
+        String emailKey = "rl:forgot:e:" + com.sskings.agendai.common.EmailKeys.limitKey("a@x.com") + ":" + hour;
         when(ops.increment(ipKey)).thenReturn(1L, 2L, (long) AccountEmailLimits.PER_SOURCE_HOUR, AccountEmailLimits.PER_SOURCE_HOUR + 1L);
         when(ops.increment(emailKey)).thenReturn(1L, (long) AccountEmailLimits.PER_EMAIL_HOUR, AccountEmailLimits.PER_EMAIL_HOUR + 1L);
         AccountEmailLimits limits = new AccountEmailLimits(redis, clock);

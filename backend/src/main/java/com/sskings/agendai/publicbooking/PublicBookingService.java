@@ -43,6 +43,7 @@ public class PublicBookingService {
     private final ScheduleService schedule;
     private final BookingService bookings;
     private final Holds holds;
+    private final MailDestinationLimit destinations;
     private final Mailer mailer;
     private final org.springframework.transaction.support.TransactionTemplate tx;
     private final TenantService tenants;
@@ -93,6 +94,7 @@ public class PublicBookingService {
      */
     public PendingView book(String slug, BookRequest r) {
         ClientInput c = r.customer();
+        destinations.check(c.email());   // já acima do limite: 429 antes de gastar a reserva ou gravar o pendente
         Created created = tx.execute(s -> {
             PublicBusiness business = access.enter(slug);
             Holds.Hold h = holds.take(r.holdToken());
@@ -103,6 +105,7 @@ public class PublicBookingService {
         });
         BookingService.PendingBooking p = created.pending();
         try {
+            destinations.count(c.email());   // acima do limite (429) ou Redis fora (503): desfaz o pendente, como o e-mail fora
             // sem o nome digitado no texto: o e-mail vai para um endereço qualquer, com o remetente do Agendaí
             mailer.send(c.email(), "Seu código: " + p.code() + " — " + created.business().name(), """
                     Para confirmar o agendamento em %s, use o código:

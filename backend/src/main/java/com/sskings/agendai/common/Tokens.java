@@ -28,10 +28,19 @@ public final class Tokens {
         return digest("SHA-256", token);
     }
 
+    /** SHA-256 de um texto qualquer (UTF-8), ex.: um e-mail digitado como chave de limite — nunca o texto em claro. */
+    public static String sha256Text(String text) {
+        return digest("SHA-256", text.getBytes(StandardCharsets.UTF_8));
+    }
+
     /** Algoritmo como parâmetro só para o teste provar a mensagem clara quando ele não existe. */
     static String digest(String algorithm, String token) {
+        return digest(algorithm, token.getBytes(StandardCharsets.US_ASCII));
+    }
+
+    private static String digest(String algorithm, byte[] data) {
         try {
-            return HexFormat.of().formatHex(MessageDigest.getInstance(algorithm).digest(token.getBytes(StandardCharsets.US_ASCII)));
+            return HexFormat.of().formatHex(MessageDigest.getInstance(algorithm).digest(data));
         } catch (NoSuchAlgorithmException e) {
             throw new IllegalStateException(algorithm + " unavailable", e);
         }

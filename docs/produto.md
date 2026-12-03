@@ -51,6 +51,9 @@ hora que deixam a cadeira vazia.
 - **Política:** antecedência mínima para agendar, até quantas horas antes o cliente pode cancelar sozinho, quantos
   dias à frente a agenda abre.
 
+Nomes (do estabelecimento, serviços, profissionais e clientes) não aceitam endereço de site nem de e-mail (3.5c):
+eles aparecem nos e-mails que o Agendaí manda.
+
 **Agendamento manual (painel):** qualquer pessoa da equipe escolhe um horário livre e informa nome, telefone (com DDD)
 e, se quiser, e-mail e observação; o mesmo telefone é o mesmo cliente. Precisa caber no expediente, fora dos
 bloqueios, de hoje (a partir de agora) até 180 dias; horário que não existe ou se repete na troca de horário de verão

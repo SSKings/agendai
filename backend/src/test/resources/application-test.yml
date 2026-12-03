@@ -3,6 +3,13 @@ spring:
   docker:
     compose:
       enabled: false
+  mail:
+    properties:
+      # o Mailpit de teste roda numa máquina carregada (Testcontainers, CI): com os 3–5 s de produção, um envio lento
+      # virava falha aleatória (e todo cadastro dos testes depende do e-mail de confirmação desde a 3.5b)
+      mail.smtp.connectiontimeout: 10000
+      mail.smtp.timeout: 10000
+      mail.smtp.writetimeout: 10000
   datasource:
     hikari:
       # os testes de concorrência disparam 100 requisições de uma vez numa máquina compartilhada (CI): aqui o pool

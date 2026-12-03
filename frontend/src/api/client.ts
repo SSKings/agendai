@@ -1,4 +1,4 @@
-import { GENERIC_ERROR, OFFLINE, translate } from '../lib/messages'
+import { GENERIC_ERROR, NO_LINKS, OFFLINE, translate } from '../lib/messages'
 import type { AuthResponse } from './types'
 
 // Cliente HTTP da API e sessão (ADR-005).
@@ -100,7 +100,13 @@ async function request<T>(method: string, path: string, body?: unknown, retried 
   }
   if (res.status === 204) return undefined as T
   const data = await res.json().catch(() => null)
-  if (!res.ok) throw new ApiError(res.status, data?.message ? translate(data.message) : GENERIC_ERROR, data?.errors ?? [])
+  if (!res.ok) {
+    const errors: string[] = data?.errors ?? []
+    // nome com link ou e-mail: a regra é específica o bastante para merecer a própria mensagem (o resto é "confira os campos")
+    const message = errors.some((e) => e.endsWith(': must not contain links or email addresses')) ? NO_LINKS
+      : data?.message ? translate(data.message) : GENERIC_ERROR
+    throw new ApiError(res.status, message, errors)
+  }
   return data as T
 }
 

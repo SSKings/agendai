@@ -15,7 +15,7 @@ public class TenantController {
 
     /** O nome do estabelecimento novo (mesmas regras do cadastro). */
     public record CreateTenantRequest(@jakarta.validation.constraints.NotBlank @jakarta.validation.constraints.Size(max = 100)
-                                      @com.sskings.agendai.common.PlainText String businessName) {}
+                                      @com.sskings.agendai.common.PlainText @com.sskings.agendai.common.NoLinks String businessName) {}
 
     /** Cria o estabelecimento de quem ainda não tem um próprio. */
     @org.springframework.web.bind.annotation.PostMapping("/api/tenants")

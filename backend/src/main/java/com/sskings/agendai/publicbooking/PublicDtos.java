@@ -1,5 +1,6 @@
 package com.sskings.agendai.publicbooking;
 
+import com.sskings.agendai.common.NoLinks;
 import com.sskings.agendai.common.PlainText;
 import com.sskings.agendai.common.Texts;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -28,7 +29,7 @@ public final class PublicDtos {
 
     /** Quem agenda. E-mail obrigatório aqui: o código de confirmação vai para ele. */
     public record ClientInput(
-            @NotBlank @Size(max = 100) @PlainText String name,
+            @NotBlank @Size(max = 100) @PlainText @NoLinks String name,
             @NotBlank @Pattern(regexp = "[0-9 ()+.\\-]{10,25}") String phone,
             @NotBlank @Email @Size(max = 254) @PlainText String email) {
         public ClientInput {

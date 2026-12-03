@@ -1,5 +1,6 @@
 package com.sskings.agendai.auth;
 
+import com.sskings.agendai.common.NoLinks;
 import com.sskings.agendai.common.PlainText;
 import com.sskings.agendai.user.User;
 import jakarta.validation.constraints.Email;
@@ -19,10 +20,10 @@ public final class AuthDtos {
 
     /** Cadastro do dono: a conta e o estabelecimento dele, juntos. */
     public record RegisterRequest(
-            @NotBlank @Size(max = 100) @PlainText String name,
+            @NotBlank @Size(max = 100) @PlainText @NoLinks String name,
             @NotBlank @Email @Size(max = 150) @Pattern(regexp = "^[\\x21-\\x7E]+$", message = "must use only ASCII characters") String email,
             @NotBlank @Pattern(regexp = PASSWORD_POLICY, message = "must have 8 to 72 characters, with letters and numbers") String password,
-            @NotBlank @Size(max = 100) @PlainText String businessName) {
+            @NotBlank @Size(max = 100) @PlainText @NoLinks String businessName) {
         public RegisterRequest {
             email = normalizeEmail(email);
         }

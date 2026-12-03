@@ -96,7 +96,7 @@ describe('cliente da API', () => {
 
   it('401 sem token (senha errada no login) não tenta renovar', async () => {
     const m = mockApi({ 'POST /api/auth/login': [401, { status: 401, message: 'Invalid email or password' }] })
-    await expect(api.post('/api/auth/login', {})).rejects.toMatchObject({ message: 'E-mail ou senha incorretos.' })
+    await expect(api.post('/api/auth/login', {})).rejects.toMatchObject({ message: expect.stringContaining('E-mail ou senha incorretos.') })
     expect(m.count('POST', '/api/auth/refresh')).toBe(0)
   })
 

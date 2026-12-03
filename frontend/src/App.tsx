@@ -6,6 +6,7 @@ import { pendingInvite } from './lib/pendingInvite'
 import { AcceptInvitePage } from './pages/AcceptInvitePage'
 import { AccountPage } from './pages/AccountPage'
 import { AgendaPage } from './pages/AgendaPage'
+import { ConfirmEmailPage } from './pages/ConfirmEmailPage'
 import { AvailabilityPage } from './pages/AvailabilityPage'
 import { HomePage } from './pages/HomePage'
 import { HoursPage } from './pages/HoursPage'
@@ -52,6 +53,7 @@ function StaffRoutes() {
       <Route path="/cadastro" element={<Gate need="out"><RegisterPage /></Gate>} />
       <Route path="/esqueci-senha" element={<Gate need="out"><ForgotPasswordPage /></Gate>} />
       <Route path="/convite" element={<AcceptInvitePage />} />
+      <Route path="/confirmar-email" element={<ConfirmEmailPage />} />
       <Route element={<Gate need="in"><Layout /></Gate>}>
         <Route index element={<HomePage />} />
         <Route path="conta" element={<AccountPage />} />

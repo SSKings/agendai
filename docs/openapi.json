@@ -211,6 +211,22 @@
         "required" : [ "email", "name", "phone" ],
         "type" : "object"
       },
+      "ConfirmEmailRequest" : {
+        "properties" : {
+          "password" : {
+            "maxLength" : 200,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "token" : {
+            "maxLength" : 100,
+            "minLength" : 0,
+            "type" : "string"
+          }
+        },
+        "required" : [ "password", "token" ],
+        "type" : "object"
+      },
       "ConfirmRequest" : {
         "properties" : {
           "code" : {
@@ -225,6 +241,18 @@
           }
         },
         "required" : [ "code", "token" ],
+        "type" : "object"
+      },
+      "CreateTenantRequest" : {
+        "properties" : {
+          "businessName" : {
+            "maxLength" : 100,
+            "minLength" : 0,
+            "pattern" : "^[^\\p{Cc}\\p{Cf}\\u2028\\u2029]*$",
+            "type" : "string"
+          }
+        },
+        "required" : [ "businessName" ],
         "type" : "object"
       },
       "CustomerExport" : {
@@ -941,6 +969,34 @@
   },
   "openapi" : "3.1.0",
   "paths" : {
+    "/api/auth/email/confirm" : {
+      "post" : {
+        "operationId" : "confirmEmail",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ConfirmEmailRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AuthResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "auth-controller" ]
+      }
+    },
     "/api/auth/login" : {
       "post" : {
         "operationId" : "login",
@@ -1069,15 +1125,8 @@
           "required" : true
         },
         "responses" : {
-          "200" : {
-            "content" : {
-              "*/*" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/AuthResponse"
-                }
-              }
-            },
-            "description" : "OK"
+          "202" : {
+            "description" : "Accepted"
           }
         },
         "tags" : [ "auth-controller" ]
@@ -1587,6 +1636,34 @@
         "tags" : [ "public-booking-controller" ]
       }
     },
+    "/api/tenants" : {
+      "post" : {
+        "operationId" : "create",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CreateTenantRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TenantView"
+                }
+              }
+            },
+            "description" : "Created"
+          }
+        },
+        "tags" : [ "tenant-controller" ]
+      }
+    },
     "/api/tenants/{id}" : {
       "get" : {
         "operationId" : "get",
@@ -1778,7 +1855,7 @@
         "tags" : [ "booking-controller" ]
       },
       "post" : {
-        "operationId" : "create_1",
+        "operationId" : "create_2",
         "parameters" : [ {
           "in" : "path",
           "name" : "tenantId",
@@ -2087,7 +2164,7 @@
         "tags" : [ "invite-controller" ]
       },
       "post" : {
-        "operationId" : "create",
+        "operationId" : "create_1",
         "parameters" : [ {
           "in" : "path",
           "name" : "tenantId",

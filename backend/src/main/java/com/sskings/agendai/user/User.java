@@ -47,6 +47,14 @@ public class User {
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 
+    /** Quando o dono do e-mail confirmou o cadastro (3.5b). Sem isso a conta não entra. */
+    @Column(name = "email_verified_at")
+    private Instant emailVerifiedAt;
+
+    /** Nome do negócio digitado no cadastro, à espera da confirmação: o estabelecimento nasce nela. */
+    @Column(name = "pending_business_name", length = 100)
+    private String pendingBusinessName;
+
     public User(String name, String email, String passwordHash, Instant createdAt) {
         this.id = UUID.randomUUID();
         this.name = name;
@@ -57,5 +65,9 @@ public class User {
 
     public void revokeTokens() {
         tokenVersion++;
+    }
+
+    public boolean isEmailVerified() {
+        return emailVerifiedAt != null;
     }
 }

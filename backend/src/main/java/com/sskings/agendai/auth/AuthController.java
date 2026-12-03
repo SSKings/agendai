@@ -2,6 +2,7 @@ package com.sskings.agendai.auth;
 
 import com.sskings.agendai.auth.AuthDtos.AuthResponse;
 import com.sskings.agendai.auth.AuthDtos.ChangePasswordRequest;
+import com.sskings.agendai.auth.AuthDtos.ConfirmEmailRequest;
 import com.sskings.agendai.auth.AuthDtos.ForgotPasswordRequest;
 import com.sskings.agendai.auth.AuthDtos.ResetPasswordRequest;
 import com.sskings.agendai.auth.AuthDtos.LoginRequest;
@@ -33,10 +34,20 @@ public class AuthController {
     private final AuthService service;
     private final RefreshCookie cookie;
     private final PasswordReset passwordReset;
+    private final Signups signups;
 
+    /** Sempre 202, com ou sem conta para o e-mail: a conta só vale depois de confirmada pelo link do e-mail. */
     @PostMapping("/api/auth/register")
-    public ResponseEntity<AuthResponse> register(@Valid @RequestBody RegisterRequest req) {
-        return respond(HttpStatus.CREATED, service.register(req));
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    public ResponseEntity<Void> register(@Valid @RequestBody RegisterRequest req, HttpServletRequest http) {
+        signups.register(req, http.getRemoteAddr());
+        return ResponseEntity.accepted().build();
+    }
+
+    /** Confirma o cadastro (link do e-mail + senha do cadastro) e já entra. */
+    @PostMapping("/api/auth/email/confirm")
+    public ResponseEntity<AuthResponse> confirmEmail(@Valid @RequestBody ConfirmEmailRequest req) {
+        return respond(HttpStatus.OK, service.confirmEmail(req.token(), req.password()));
     }
 
     @PostMapping("/api/auth/login")

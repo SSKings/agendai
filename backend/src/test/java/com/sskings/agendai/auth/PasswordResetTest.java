@@ -39,8 +39,8 @@ class PasswordResetTest {
 
     private final TransactionTemplate tx = mock(TransactionTemplate.class);
 
-    private PasswordReset service(ForgotPasswordLimits limits) {
-        return new PasswordReset(users, tokens, refreshTokens, limits, mail, mock(PasswordEncoder.class), tx, clock, "https://agendai.app/");
+    private PasswordReset service(AccountEmailLimits limits) {
+        return new PasswordReset(users, tokens, refreshTokens, limits, mail, mock(Signups.class), mock(PasswordEncoder.class), tx, clock, "https://agendai.app/");
     }
 
     @Test
@@ -49,7 +49,7 @@ class PasswordResetTest {
         String raw = Tokens.random();
         when(tokens.findUserIdByHash(Tokens.sha256(raw))).thenReturn(Optional.of(UUID.randomUUID()));
         when(users.findByIdForUpdate(any())).thenReturn(Optional.empty());
-        assertThatThrownBy(() -> service(mock(ForgotPasswordLimits.class)).reset(raw, "Pirilampo9182"))
+        assertThatThrownBy(() -> service(mock(AccountEmailLimits.class)).reset(raw, "Pirilampo9182"))
                 .isInstanceOf(ApiException.class).hasMessage(PasswordReset.INVALID_LINK);
         verify(tokens, never()).findByHashForUpdate(anyString());
         verifyNoInteractions(refreshTokens, mail);
@@ -58,7 +58,7 @@ class PasswordResetTest {
     @Test
     @DisplayName("Link malformado: o mesmo 400, sem nem consultar o banco")
     void malformedLink() {
-        assertThatThrownBy(() -> service(mock(ForgotPasswordLimits.class)).reset("curto", "Pirilampo9182"))
+        assertThatThrownBy(() -> service(mock(AccountEmailLimits.class)).reset("curto", "Pirilampo9182"))
                 .isInstanceOf(ApiException.class).hasMessage(PasswordReset.INVALID_LINK);
         verifyNoInteractions(tokens, users, refreshTokens, mail);
     }
@@ -66,8 +66,8 @@ class PasswordResetTest {
     @Test
     @DisplayName("E-mail acima do limite: nada vai para a fila")
     void limitedEmailSkipsLookup() {
-        ForgotPasswordLimits limits = mock(ForgotPasswordLimits.class);
-        when(limits.allow("1.2.3.4", "a@x.com")).thenReturn(false);
+        AccountEmailLimits limits = mock(AccountEmailLimits.class);
+        when(limits.allow(AccountEmailLimits.Kind.FORGOT, "1.2.3.4", "a@x.com")).thenReturn(false);
         service(limits).forgot("a@x.com", "1.2.3.4");
         verifyNoInteractions(users, tokens, mail, tx);
     }
@@ -76,8 +76,8 @@ class PasswordResetTest {
     @DisplayName("Pedido aceito: a requisição só entrega o trabalho à fila; procurar a conta e gravar o token é lá, numa transação")
     @SuppressWarnings("unchecked")
     void forgotDefersEverything() {
-        ForgotPasswordLimits limits = mock(ForgotPasswordLimits.class);
-        when(limits.allow("1.2.3.4", "a@x.com")).thenReturn(true);
+        AccountEmailLimits limits = mock(AccountEmailLimits.class);
+        when(limits.allow(AccountEmailLimits.Kind.FORGOT, "1.2.3.4", "a@x.com")).thenReturn(true);
         service(limits).forgot("a@x.com", "1.2.3.4");
         verifyNoInteractions(users, tokens, tx);
         var job = org.mockito.ArgumentCaptor.forClass(java.util.function.Supplier.class);
@@ -101,8 +101,8 @@ class PasswordResetTest {
     void redisDown() {
         StringRedisTemplate redis = mock(StringRedisTemplate.class);
         when(redis.opsForValue()).thenThrow(new org.springframework.data.redis.RedisConnectionFailureException("fora"));
-        assertThatThrownBy(() -> new ForgotPasswordLimits(redis, clock).allow("1.2.3.4", "a@x.com"))
-                .isInstanceOf(ApiException.class).hasMessage(ForgotPasswordLimits.BUSY);
+        assertThatThrownBy(() -> new AccountEmailLimits(redis, clock).allow(AccountEmailLimits.Kind.FORGOT, "1.2.3.4", "a@x.com"))
+                .isInstanceOf(ApiException.class).hasMessage(AccountEmailLimits.BUSY);
     }
 
     @Test
@@ -126,14 +126,14 @@ class PasswordResetTest {
         long hour = clock.instant().getEpochSecond() / 3600;
         String ipKey = "rl:forgot:ip:2001:0db8:0001:0002::/64:" + hour;
         String emailKey = "rl:forgot:e:" + Tokens.sha256("a@x.com") + ":" + hour;
-        when(ops.increment(ipKey)).thenReturn(1L, 2L, (long) ForgotPasswordLimits.PER_SOURCE_HOUR, ForgotPasswordLimits.PER_SOURCE_HOUR + 1L);
-        when(ops.increment(emailKey)).thenReturn(1L, (long) ForgotPasswordLimits.PER_EMAIL_HOUR, ForgotPasswordLimits.PER_EMAIL_HOUR + 1L);
-        ForgotPasswordLimits limits = new ForgotPasswordLimits(redis, clock);
-        assertThat(limits.allow("2001:db8:1:2::99", "a@x.com")).isTrue();
-        assertThat(limits.allow("2001:db8:1:2::99", "a@x.com")).as("o 3º do e-mail ainda sai").isTrue();
-        assertThat(limits.allow("2001:db8:1:2::98", "a@x.com")).as("o 10º da origem passa; o 4º do e-mail não sai").isFalse();
+        when(ops.increment(ipKey)).thenReturn(1L, 2L, (long) AccountEmailLimits.PER_SOURCE_HOUR, AccountEmailLimits.PER_SOURCE_HOUR + 1L);
+        when(ops.increment(emailKey)).thenReturn(1L, (long) AccountEmailLimits.PER_EMAIL_HOUR, AccountEmailLimits.PER_EMAIL_HOUR + 1L);
+        AccountEmailLimits limits = new AccountEmailLimits(redis, clock);
+        assertThat(limits.allow(AccountEmailLimits.Kind.FORGOT, "2001:db8:1:2::99", "a@x.com")).isTrue();
+        assertThat(limits.allow(AccountEmailLimits.Kind.FORGOT, "2001:db8:1:2::99", "a@x.com")).as("o 3º do e-mail ainda sai").isTrue();
+        assertThat(limits.allow(AccountEmailLimits.Kind.FORGOT, "2001:db8:1:2::98", "a@x.com")).as("o 10º da origem passa; o 4º do e-mail não sai").isFalse();
         verify(redis).expire(ipKey, Duration.ofHours(2));
         verify(redis).expire(emailKey, Duration.ofHours(2));
-        assertThatThrownBy(() -> limits.allow("2001:db8:1:2::97", "a@x.com")).isInstanceOf(ApiException.class).hasMessage("Too many requests");
+        assertThatThrownBy(() -> limits.allow(AccountEmailLimits.Kind.FORGOT, "2001:db8:1:2::97", "a@x.com")).isInstanceOf(ApiException.class).hasMessage("Too many requests");
     }
 }

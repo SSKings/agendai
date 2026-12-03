@@ -10,7 +10,10 @@ interface AuthState {
   status: Status
   me: Me | null
   login: (email: string, password: string) => Promise<void>
+  /** Cadastro: a conta só vale depois de confirmada pelo link do e-mail (nenhuma sessão aqui). */
   register: (input: RegisterInput) => Promise<void>
+  /** Confirma o cadastro (link do e-mail + senha do cadastro) e entra. */
+  confirmEmail: (token: string, password: string) => Promise<void>
   logout: () => Promise<void>
   changePassword: (current: string, next: string) => Promise<void>
   /** Busca /api/me de novo (ex.: entrou num estabelecimento pelo convite). */
@@ -48,7 +51,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     status,
     me,
     login: async (email, password) => enter((await auth.login(email.trim(), password)).accessToken),
-    register: async (input) => enter((await auth.register(input)).accessToken),
+    register: async (input) => auth.register(input),
+    confirmEmail: async (token, password) => enter((await auth.confirmEmail(token, password)).accessToken),
     logout: async () => {
       forgetInvite()   // um convite aberto nesta aba não fica para a próxima pessoa que entrar nela
       try {

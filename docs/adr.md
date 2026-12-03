@@ -282,3 +282,24 @@ operação. No banco fica só o hash do token (`account_tokens`). Só o módulo 
 caixa do destinatário. O preço: e-mail na fila se perde se a API cair antes de enviá-lo (a pessoa pede de novo) —
 aceitável para um pedido que o próprio usuário repete; não serve para avisos que precisam chegar (esses continuam no
 outbox).
+
+## ADR-014 — Cadastro com confirmação de e-mail: conta pendente sem estabelecimento, confirmada com link e senha
+
+**Contexto:** o cadastro respondia 409 para e-mail já cadastrado e o login, 429 para conta bloqueada — dois jeitos de
+descobrir quem tem conta. Esconder isso exige que o cadastro responda igual nos dois casos, o que só é possível se a
+conta nova não entrar na hora (senão "entrou" × "não entrou" já diz). E uma conta que vale sem confirmar o e-mail deixa
+qualquer um usar o endereço de outra pessoa (página pública e e-mails a clientes em nome dela).
+**Decisão:** o cadastro cria uma conta **não confirmada** e responde 202, sempre (o trabalho de verdade vai para a
+fila da conta, ADR-013). O estabelecimento só nasce na confirmação (o nome espera na própria linha da conta): conta
+pendente não tem página pública nem cliente. Confirmar exige o link do e-mail **e** a senha do cadastro — o link
+sozinho não ativa uma conta cuja senha está com quem a criou em nome de outro. Cadastro repetido antes de confirmar
+substitui os dados (quem perdeu o e-mail se cadastra de novo; um terceiro que sobrescreva não ganha nada: sem o e-mail,
+não confirma). Redefinir a senha pelo link também confirma a conta pendente, mas **descarta o negócio pendente** (pode
+ter sido digitado por esse terceiro, e viraria uma página pública em nome da dona do e-mail): ela cria o
+estabelecimento depois de entrar (`POST /api/tenants`, só para quem ainda não é dono de nenhum). O login responde o mesmo 401, com o mesmo custo, para e-mail inexistente, senha errada, conta bloqueada
+e não confirmada — e calcula o BCrypt antes de travar a linha da conta (senão dois logins simultâneos se esperariam só
+quando a conta existe). Contas de antes da 3.5b contam como confirmadas.
+**Consequência:** cadastro e login deixam de ser oráculos de conta; o dono do e-mail decide se a conta existe. O
+preço: um passo a mais no cadastro, a mensagem de login recusado fica genérica (cita confirmação e bloqueio), e o
+cadastro depende do Redis (limite por destino) e do e-mail. Contas que nunca confirmam ficam até a limpeza da 3.5h.
+

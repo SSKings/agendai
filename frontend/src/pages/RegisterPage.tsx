@@ -9,6 +9,7 @@ import { AuthCard } from './AuthCard'
 export function RegisterPage() {
   const { register } = useAuth()
   const [form, setForm] = useState({ name: '', email: '', password: '', businessName: '' })
+  const [sent, setSent] = useState<string | null>(null)
   const set = (field: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) => setForm({ ...form, [field]: e.target.value })
   const { busy, error, setError, onSubmit } = useSubmit(async () => {
     if (!PASSWORD_RULE.test(form.password)) {
@@ -16,7 +17,19 @@ export function RegisterPage() {
       return
     }
     await register({ name: form.name.trim(), email: form.email.trim(), password: form.password, businessName: form.businessName.trim() })
+    setSent(form.email.trim())
   }, 'Não foi possível concluir o cadastro.')
+
+  if (sent) {
+    return (
+      <AuthCard title="Confira seu e-mail" footer={<Link className="font-medium text-indigo-600" to="/entrar">Voltar para entrar</Link>}>
+        <Alert kind="success">
+          Enviamos um link para {sent}. Abra-o em até 24 horas e entre com a senha que você escolheu para ativar a conta e
+          criar o seu estabelecimento. Não chegou? Confira o spam ou cadastre-se de novo em alguns minutos.
+        </Alert>
+      </AuthCard>
+    )
+  }
 
   return (
     <AuthCard title="Cadastre seu negócio" footer={<>Já tem conta? <Link className="font-medium text-indigo-600" to="/entrar">Entrar</Link></>}>

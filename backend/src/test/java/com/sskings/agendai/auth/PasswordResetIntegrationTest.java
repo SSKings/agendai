@@ -53,7 +53,7 @@ class PasswordResetIntegrationTest extends IntegrationTest {
         Session s = register();
         String otherDevice = refreshCookie(login(s.email(), PASSWORD));
         for (int i = 0; i < 5; i++) login(s.email(), "Errada12345");
-        assertThat(login(s.email(), PASSWORD).getStatus()).as("bloqueada").isEqualTo(429);
+        assertThat(login(s.email(), PASSWORD).getStatus()).as("bloqueada").isEqualTo(401);
 
         String token = requestLink(s.email().toUpperCase(), 1);
         assertThat(ownerCount("SELECT count(*) FROM account_tokens t JOIN users u ON u.id = t.user_id WHERE u.email = ? AND t.token_hash = ?",
@@ -115,7 +115,7 @@ class PasswordResetIntegrationTest extends IntegrationTest {
         assertThat(mail.countTo(s.email(), PasswordReset.RESET_SUBJECT)).as("o 4º da primeira hora nunca saiu").isEqualTo(4);
 
         String ip = ip();
-        for (int i = 0; i < ForgotPasswordLimits.PER_SOURCE_HOUR; i++) assertThat(forgot(email(), ip).getStatus()).isEqualTo(202);
+        for (int i = 0; i < AccountEmailLimits.PER_SOURCE_HOUR; i++) assertThat(forgot(email(), ip).getStatus()).isEqualTo(202);
         assertError(forgot(email(), ip), 429, "Too many requests");
     }
 
@@ -130,7 +130,7 @@ class PasswordResetIntegrationTest extends IntegrationTest {
         assertThat(login(s.email(), "Errada12345").getStatus()).isEqualTo(401);
         assertThat(login(s.email(), "Errada12345").getStatus()).as("as 4 falhas anteriores foram zeradas: 2 não bloqueiam").isEqualTo(401);
         for (int i = 0; i < 3; i++) login(s.email(), "Errada12345");
-        assertThat(login(s.email(), NEW_PASSWORD).getStatus()).as("5 falhas depois de redefinir: bloqueada").isEqualTo(429);
+        assertThat(login(s.email(), NEW_PASSWORD).getStatus()).as("5 falhas depois de redefinir: bloqueada").isEqualTo(401);
         clock.advance(Duration.ofMinutes(15).plusSeconds(1));
         assertThat(login(s.email(), NEW_PASSWORD).getStatus()).as("o 1º bloqueio de novo (15 min), não o 2º (30)").isEqualTo(200);
     }
@@ -176,6 +176,41 @@ class PasswordResetIntegrationTest extends IntegrationTest {
         assertThat(call(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put("/api/me/password"), s.token(),
                 Map.of("currentPassword", PASSWORD, "newPassword", NEW_PASSWORD)).getStatus()).isEqualTo(200);
         assertError(reset(token, "Vagalume99881"), 400, PasswordReset.INVALID_LINK);
+    }
+
+    @Test
+    @DisplayName("Conta ainda não confirmada: redefinir pelo link também confirma (o link prova o e-mail), mas descarta o negócio pendente (pode ser de outra pessoa); ela cria o seu depois, uma vez só")
+    void resetConfirmsPendingSignup() throws Exception {
+        String email = email();
+        call(post("/api/auth/register"), null, Map.of("name", "Ana Souza", "email", email, "password", PASSWORD, "businessName", "Nome de Outra Pessoa"));
+        String pendingLink = confirmationToken(email);
+        assertThat(reset(requestLink(email, 1), NEW_PASSWORD).getStatus()).isEqualTo(204);
+        MockHttpServletResponse in = login(email, NEW_PASSWORD);
+        assertThat(in.getStatus()).isEqualTo(200);
+        String token = body(in).get("accessToken").asString();
+        assertThat(body(call(get("/api/me"), token, null)).get("tenants")).as("nenhum estabelecimento com o nome pendente").isEmpty();
+        assertError(confirm(pendingLink, NEW_PASSWORD), 400, PasswordReset.INVALID_LINK);
+
+        MockHttpServletResponse created = call(post("/api/tenants"), token, Map.of("businessName", "Ateliê da Ana"));
+        assertThat(created.getStatus()).as(created.getContentAsString()).isEqualTo(201);
+        assertThat(body(created).get("slug").asString()).startsWith("atelie-da-ana");
+        assertThat(body(created).get("role").asString()).isEqualTo("OWNER");
+        assertError(call(post("/api/tenants"), token, Map.of("businessName", "Segundo")), 409, "Already owns a business");
+        assertThat(call(post("/api/tenants"), token, Map.of("businessName", "Bar\u0000ra")).getStatus()).isEqualTo(400);
+        assertThat(call(post("/api/tenants"), null, Map.of("businessName", "Sem login")).getStatus()).isEqualTo(401);
+    }
+
+    @Test
+    @DisplayName("Um link de uma finalidade não serve para outra: confirmação não redefine senha e redefinição não confirma cadastro")
+    void purposesDoNotMix() throws Exception {
+        String email = email();
+        call(post("/api/auth/register"), null, Map.of("name", "Ana Souza", "email", email, "password", PASSWORD, "businessName", "Ateliê"));
+        String confirmLink = confirmationToken(email);
+        String resetLink = requestLink(email, 1);
+        assertError(reset(confirmLink, NEW_PASSWORD), 400, PasswordReset.INVALID_LINK);
+        assertError(confirm(resetLink, PASSWORD), 400, PasswordReset.INVALID_LINK);
+        assertThat(confirm(confirmLink, PASSWORD).getStatus()).as("os dois continuam valendo para o que são").isEqualTo(200);
+        assertThat(reset(resetLink, NEW_PASSWORD).getStatus()).isEqualTo(204);
     }
 
     @Test

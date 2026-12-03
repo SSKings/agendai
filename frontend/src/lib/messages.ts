@@ -1,11 +1,11 @@
 // Mensagens da API (inglês, estáveis) → português. Mensagem desconhecida vira texto genérico: nada técnico na tela.
 
 const MESSAGES: Record<string, string> = {
-  'Invalid email or password': 'E-mail ou senha incorretos.',
-  'Too many failed attempts. Try again later':
-    'Conta bloqueada por muitas tentativas. Tente de novo mais tarde ou use "Esqueci a senha" para desbloquear agora.',
+  'Invalid email or password':
+    'E-mail ou senha incorretos. Acabou de se cadastrar? Confirme pelo link do e-mail. Muitas tentativas erradas bloqueiam a conta por um tempo: "Esqueci a senha" desbloqueia na hora.',
   'Too many requests': 'Muitas tentativas seguidas. Aguarde um minuto.',
-  'Email already in use': 'Este e-mail já tem cadastro.',
+  'Already owns a business': 'Você já tem um estabelecimento.',
+  'Password does not match the signup': 'A senha não confere com a escolhida no cadastro.',
   'Password is too common. Choose a less predictable one': 'Senha muito comum. Escolha uma menos previsível.',
   'Password must not contain your name, your email or the app name':
     'A senha não pode conter seu nome, seu e-mail ou o nome do app.',
@@ -65,7 +65,7 @@ const MESSAGES: Record<string, string> = {
   'Invalid or expired invite': 'Convite inválido, já usado ou vencido. Peça um novo ao dono do estabelecimento.',
   'Already a member of this business': 'Você já faz parte deste estabelecimento.',
   'Professional is inactive': 'Ative o profissional antes de convidar.',
-  'Invalid or expired link': 'Link inválido, já usado ou vencido (vale 30 minutos). Peça um novo em "Esqueci a senha".',
+  'Invalid or expired link': 'Link inválido, já usado ou vencido. Peça outro: em "Esqueci a senha" (redefinir) ou cadastrando-se de novo (confirmar).',
   'Professional has no linked account': 'Esse profissional não tem conta vinculada.',
 }
 

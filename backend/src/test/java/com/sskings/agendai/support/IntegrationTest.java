@@ -41,6 +41,7 @@ public abstract class IntegrationTest {
     @Autowired protected MockMvc mvc;
     @Autowired protected ObjectMapper json;
     @Autowired protected MutableClock clock;
+    @Autowired protected MailBox mailBox;
 
     @AfterEach
     void resetClock() {
@@ -136,9 +137,27 @@ public abstract class IntegrationTest {
     protected Session register(String name, String email, String business) throws Exception {
         MockHttpServletResponse r = call(post("/api/auth/register"), null,
                 Map.of("name", name, "email", email, "password", PASSWORD, "businessName", business));
-        assertThat(r.getStatus()).as(r.getContentAsString()).isEqualTo(201);
-        String token = body(r).get("accessToken").asString();
+        assertThat(r.getStatus()).as(r.getContentAsString()).isEqualTo(202);
+        MockHttpServletResponse confirmed = confirm(confirmationToken(email), PASSWORD);
+        assertThat(confirmed.getStatus()).as(confirmed.getContentAsString()).isEqualTo(200);
+        String token = body(confirmed).get("accessToken").asString();
         JsonNode me = body(call(get("/api/me"), token, null));
-        return new Session(token, refreshCookie(r), me.get("id").asString(), email, me.get("tenants").get(0).get("id").asString());
+        return new Session(token, refreshCookie(confirmed), me.get("id").asString(), email, me.get("tenants").get(0).get("id").asString());
+    }
+
+    private static final Pattern CONFIRM_LINK = Pattern.compile("/confirmar-email#([A-Za-z0-9_-]{43})");
+
+    /** O token do e-mail de confirmação de cadastro mais recente para {@code email} (o envio é depois da resposta). */
+    protected String confirmationToken(String email) throws Exception {
+        String text = mailBox.awaitTextTo(email, "Confirme seu cadastro");
+        assertThat(text).as("e-mail de confirmação para " + email).isNotNull();
+        Matcher m = CONFIRM_LINK.matcher(text);
+        assertThat(m.find()).isTrue();
+        return m.group(1);
+    }
+
+    /** POST /api/auth/email/confirm com o token e a senha. */
+    protected MockHttpServletResponse confirm(String token, String password) throws Exception {
+        return call(post("/api/auth/email/confirm"), null, Map.of("token", token, "password", password));
     }
 }

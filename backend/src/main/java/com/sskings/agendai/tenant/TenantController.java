@@ -13,6 +13,17 @@ public class TenantController {
 
     private final TenantService service;
 
+    /** O nome do estabelecimento novo (mesmas regras do cadastro). */
+    public record CreateTenantRequest(@jakarta.validation.constraints.NotBlank @jakarta.validation.constraints.Size(max = 100)
+                                      @com.sskings.agendai.common.PlainText String businessName) {}
+
+    /** Cria o estabelecimento de quem ainda não tem um próprio. */
+    @org.springframework.web.bind.annotation.PostMapping("/api/tenants")
+    @org.springframework.web.bind.annotation.ResponseStatus(org.springframework.http.HttpStatus.CREATED)
+    public TenantService.TenantView create(@jakarta.validation.Valid @org.springframework.web.bind.annotation.RequestBody CreateTenantRequest req) {
+        return service.createOwn(com.sskings.agendai.security.CurrentUser.get(), com.sskings.agendai.common.Texts.clean(req.businessName()));
+    }
+
     @GetMapping("/api/tenants/{id}")
     public TenantService.TenantView get(@PathVariable UUID id) {
         return service.get(id);

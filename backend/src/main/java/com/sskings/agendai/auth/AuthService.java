@@ -3,14 +3,12 @@ package com.sskings.agendai.auth;
 import com.sskings.agendai.auth.AuthDtos.AuthResponse;
 import com.sskings.agendai.auth.AuthDtos.ChangePasswordRequest;
 import com.sskings.agendai.auth.AuthDtos.LoginRequest;
-import com.sskings.agendai.auth.AuthDtos.RegisterRequest;
 import com.sskings.agendai.auth.AuthDtos.UserView;
 import com.sskings.agendai.common.ApiException;
-import com.sskings.agendai.common.Texts;
+import com.sskings.agendai.common.Tokens;
 import com.sskings.agendai.config.AgendaiProperties;
 import com.sskings.agendai.security.JwtService;
 import com.sskings.agendai.security.PasswordStrength;
-import com.sskings.agendai.tenant.TenantService;
 import com.sskings.agendai.user.User;
 import com.sskings.agendai.user.UserRepository;
 import lombok.extern.slf4j.Slf4j;
@@ -24,9 +22,10 @@ import java.time.Instant;
 import java.util.UUID;
 
 /**
- * Cadastro, login, renovação da sessão, logout e troca de senha.
+ * Login, confirmação do cadastro, renovação da sessão, logout e troca de senha (o cadastro em si: {@link Signups}).
  * <ul>
- *   <li>Login com a mesma resposta (e o mesmo custo de BCrypt) para senha errada e e-mail inexistente.</li>
+ *   <li>Login com a mesma resposta (e o mesmo custo de BCrypt) para senha errada, e-mail inexistente, conta bloqueada e
+ *       conta não confirmada.</li>
  *   <li>Bloqueio por conta: N falhas seguidas → 15 min; cada bloqueio seguido dobra (até 24 h); login certo zera.</li>
  *   <li>Logout e troca de senha revogam tudo: access tokens (versão) e refresh tokens (todas as famílias).</li>
  * </ul>
@@ -36,7 +35,8 @@ import java.util.UUID;
 public class AuthService {
 
     static final String INVALID_LOGIN = "Invalid email or password";
-    static final String LOCKED = "Too many failed attempts. Try again later";
+    static final String INVALID_LINK = PasswordReset.INVALID_LINK;
+    static final String SIGNUP_PASSWORD = "Password does not match the signup";
     static final Duration MAX_LOCK = Duration.ofHours(24);
 
     private final UserRepository users;
@@ -44,19 +44,19 @@ public class AuthService {
     private final JwtService jwt;
     private final RefreshTokens refreshTokens;
     private final AccountTokenRepository accountTokens;
-    private final TenantService tenants;
+    private final Signups signups;
     private final AgendaiProperties props;
     private final Clock clock;
     private final String dummyHash;
 
     public AuthService(UserRepository users, PasswordEncoder encoder, JwtService jwt, RefreshTokens refreshTokens,
-                       AccountTokenRepository accountTokens, TenantService tenants, AgendaiProperties props, Clock clock) {
+                       AccountTokenRepository accountTokens, Signups signups, AgendaiProperties props, Clock clock) {
         this.users = users;
         this.encoder = encoder;
         this.jwt = jwt;
         this.refreshTokens = refreshTokens;
         this.accountTokens = accountTokens;
-        this.tenants = tenants;
+        this.signups = signups;
         this.props = props;
         this.clock = clock;
         this.dummyHash = encoder.encode("dummy-password-for-constant-time-0000");
@@ -65,34 +65,50 @@ public class AuthService {
     /** Resposta para o corpo + refresh token para o cookie. */
     public record Session(AuthResponse response, String refreshToken) {}
 
-    @Transactional
-    public Session register(RegisterRequest req) {
-        String name = Texts.clean(req.name());
-        PasswordStrength.problem(req.password(), name, req.email()).ifPresent(p -> { throw ApiException.badRequest(p); });
-        if (users.existsByEmail(req.email())) throw ApiException.conflict("Email already in use");
-        User user = users.save(new User(name, req.email(), encoder.encode(req.password()), clock.instant()));
-        tenants.createFor(user, Texts.clean(req.businessName()));
-        return session(user);
-    }
-
+    /**
+     * Mesma resposta (401 genérico) e mesmo custo (um BCrypt) para: e-mail inexistente, senha errada, conta bloqueada
+     * e conta ainda não confirmada — nada disso revela se o e-mail tem conta (3.5b). A falha só conta com a senha
+     * errada fora do bloqueio; o bloqueio vencido recomeça a contagem.
+     */
     @Transactional(noRollbackFor = ApiException.class)   // a falha contada precisa ser gravada mesmo com o 401
     public Session login(LoginRequest req) {
-        User user = users.findByEmailForUpdate(req.email()).orElse(null);
-        if (user == null) {
-            encoder.matches(req.password(), dummyHash);   // mesmo custo: o tempo não revela quem tem conta
-            throw ApiException.unauthorized(INVALID_LOGIN);
-        }
+        // o BCrypt antes de qualquer trava: dois logins simultâneos no mesmo e-mail não esperam um pelo outro (a
+        // espera diria que a conta existe) e nenhuma conexão fica presa numa linha durante o hash
+        UserRepository.Credentials found = users.credentialsOf(req.email()).orElse(null);
+        boolean matches = encoder.matches(req.password(), found == null ? dummyHash : found.passwordHash());
+        if (found == null) throw ApiException.unauthorized(INVALID_LOGIN);
+        User user = users.findByIdForUpdate(found.id()).orElseThrow(() -> ApiException.unauthorized(INVALID_LOGIN));
+        // a senha mudou entre a leitura e a trava (redefinida agora): o que foi conferido já não vale
+        matches = matches && user.getPasswordHash().equals(found.passwordHash());
         Instant now = clock.instant();
-        if (user.getLockedUntil() != null && user.getLockedUntil().isAfter(now)) {
-            throw ApiException.tooManyRequests(LOCKED);
-        }
-        if (!encoder.matches(req.password(), user.getPasswordHash())) {
+        if (user.getLockedUntil() != null && user.getLockedUntil().isAfter(now)) throw ApiException.unauthorized(INVALID_LOGIN);
+        if (!matches) {
             registerFailure(user, now);
             throw ApiException.unauthorized(INVALID_LOGIN);
         }
+        if (!user.isEmailVerified()) throw ApiException.unauthorized(INVALID_LOGIN);
         user.setFailedLogins(0);
         user.setLockCount(0);
         user.setLockedUntil(null);
+        return session(user);
+    }
+
+    /**
+     * Confirma o cadastro pelo link do e-mail com a senha do cadastro e já entra. Link inválido, usado ou vencido: o
+     * mesmo 400; senha errada: 400 próprio (quem tem o link é o dono do e-mail; não há o que esconder dele).
+     */
+    @Transactional
+    public Session confirmEmail(String raw, String password) {
+        if (!Tokens.wellFormed(raw)) throw ApiException.badRequest(INVALID_LINK);
+        String hash = Tokens.sha256(raw);
+        UUID owner = accountTokens.findUserIdByHash(hash).orElseThrow(() -> ApiException.badRequest(INVALID_LINK));
+        User user = users.findByIdForUpdate(owner).orElseThrow(() -> ApiException.badRequest(INVALID_LINK));
+        Instant now = clock.instant();
+        accountTokens.findByHashForUpdate(hash)
+                .filter(t -> t.usableFor(AccountToken.Purpose.EMAIL_VERIFY, now))
+                .orElseThrow(() -> ApiException.badRequest(INVALID_LINK));
+        if (!encoder.matches(password, user.getPasswordHash())) throw ApiException.badRequest(SIGNUP_PASSWORD);
+        signups.complete(user, true);
         return session(user);
     }
 

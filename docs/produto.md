@@ -19,6 +19,12 @@ hora que deixam a cadeira vazia.
 ### Conta da equipe
 
 - Cadastro do dono (com o estabelecimento), entrar, sair, trocar a senha.
+- **Confirmação de e-mail (3.5b):** o cadastro sempre responde "enviamos um e-mail" — também quando o e-mail já tem
+  conta (aí o dono recebe um aviso, e nada muda na conta dele). A conta só vale depois de a pessoa abrir o link (24 h)
+  e entrar com a senha que escolheu; é na confirmação que o estabelecimento é criado. Antes disso, não entra, não tem
+  página pública nem manda e-mail a clientes. Perdeu o e-mail? Cadastre-se de novo (os dados novos valem) ou use "Esqueci a senha", que também
+  confirma a conta — nesse caso o estabelecimento é criado na tela inicial, depois de entrar. Login
+  recusado mostra sempre a mesma mensagem (senha errada, conta não confirmada ou bloqueada).
 - **Esqueci a senha (3.5a):** na tela de entrar, a pessoa informa o e-mail e recebe um link (vale 30 minutos, uma vez
   só) para criar uma senha nova; a tela responde igual com ou sem conta para o e-mail. Redefinir encerra as sessões
   em todos os aparelhos, desbloqueia a conta (bloqueada por tentativas erradas) e manda um aviso por e-mail. Até 3

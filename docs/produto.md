@@ -39,7 +39,10 @@ hora que deixam a cadeira vazia.
 
 ### Estabelecimento (dono)
 
-- Cadastro do estabelecimento: nome, link público (slug), fuso horário, endereço, contato.
+- Cadastro do estabelecimento: nome, link público (slug), fuso horário, endereço, contato. **Editável pelo dono
+  (3.5e2)** na aba "Estabelecimento"; trocar o link mantém o antigo funcionando (até 3 trocas) — os e-mails já
+  mandados continuam valendo e ninguém mais pode usar o endereço antigo. Mudar o fuso não move o expediente (que é em
+  hora local) nem os agendamentos já feitos (guardados em UTC). Telefone e endereço aparecem na página pública.
 - **Serviços:** nome, duração (múltiplos de 5 min), preço, intervalo de preparo após o atendimento, ativo/inativo.
 - **Profissionais:** quem faz quais serviços; convite por link de uso único (72 h) para entrar na equipe: quem aceita,
   com a própria conta, vira profissional do estabelecimento vinculado àquele profissional. O profissional da equipe vê

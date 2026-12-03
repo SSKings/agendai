@@ -23,6 +23,7 @@ public class TenantService {
     private final TenantRepository tenants;
     private final MembershipRepository memberships;
     private final TenantAccess access;
+    private final SlugAliasRepository aliases;
     private final DbSession db;
     private final Clock clock;
 
@@ -47,6 +48,74 @@ public class TenantService {
     }
 
     static final String FIVE_MINUTE_STEPS = "Times must be multiples of 5 minutes";
+    static final String SLUG_TAKEN = "Link already in use";
+    static final String SLUG_LIMIT = "Link change limit reached";
+    static final String UNKNOWN_ZONE = "Unknown time zone";
+    static final String INVALID_PHONE = "Invalid phone";
+    static final int MAX_OLD_SLUGS = 3;
+
+    /** Cadastro do estabelecimento (3.5e2): o que o dono edita e a página pública mostra. */
+    public record Profile(String name, String slug, String timeZone,
+                          @io.swagger.v3.oas.annotations.media.Schema(nullable = true) String contactPhone,
+                          @io.swagger.v3.oas.annotations.media.Schema(nullable = true) String address) {}
+
+    /**
+     * Fusos aceitos: os do Brasil, numa lista fechada — um identificador que o navegador do cliente não conheça
+     * derrubaria a página pública (o front formata as horas no fuso do estabelecimento).
+     */
+    public static final java.util.List<String> ZONES = java.util.List.of("America/Noronha", "America/Belem", "America/Fortaleza",
+            "America/Recife", "America/Araguaina", "America/Maceio", "America/Bahia", "America/Sao_Paulo", "America/Campo_Grande",
+            "America/Cuiaba", "America/Santarem", "America/Porto_Velho", "America/Boa_Vista", "America/Manaus", "America/Eirunepe",
+            "America/Rio_Branco");
+
+    public record ProfileInput(
+            @jakarta.validation.constraints.NotBlank @jakarta.validation.constraints.Size(max = 100)
+            @com.sskings.agendai.common.PlainText @com.sskings.agendai.common.NoLinks String name,
+            @jakarta.validation.constraints.NotBlank @jakarta.validation.constraints.Size(max = 60)
+            @jakarta.validation.constraints.Pattern(regexp = "^[a-z0-9]+(-[a-z0-9]+)*$", message = "must use lowercase letters, digits and single hyphens")
+            String slug,
+            @jakarta.validation.constraints.NotBlank @jakarta.validation.constraints.Size(max = 64) String timeZone,
+            @jakarta.validation.constraints.Pattern(regexp = "[0-9 ()+.\\-]{10,25}") String contactPhone,
+            @jakarta.validation.constraints.Size(max = 200) @com.sskings.agendai.common.PlainText String address) {}
+
+    @Transactional(readOnly = true)
+    public Profile profile(UUID tenantId) {
+        access.member(tenantId);
+        return profileOf(tenants.findById(tenantId).orElseThrow());
+    }
+
+    /**
+     * Só o dono. Trocar o link guarda o antigo (até {@value #MAX_OLD_SLUGS}): os e-mails já mandados continuam
+     * levando ao estabelecimento e ninguém mais toma o endereço. Voltar a um link antigo próprio é permitido. O fuso
+     * precisa ser um dos do Brasil ({@link #ZONES}); o expediente continua na hora local.
+     */
+    @Transactional
+    public Profile updateProfile(UUID tenantId, ProfileInput in) {
+        access.owner(tenantId);
+        if (!ZONES.contains(in.timeZone())) throw ApiException.badRequest(UNKNOWN_ZONE);
+        String phone = in.contactPhone() == null || in.contactPhone().isBlank() ? null : in.contactPhone().replaceAll("[^0-9]", "");
+        if (phone != null && (phone.length() < 10 || phone.length() > 13)) throw ApiException.badRequest(INVALID_PHONE);
+        String address = in.address() == null || in.address().isBlank() ? null : com.sskings.agendai.common.Texts.clean(in.address());
+        Tenant t = tenants.findById(tenantId).orElseThrow();
+        if (!in.slug().equals(t.getSlug())) moveSlug(t, in.slug());
+        t.changeProfile(com.sskings.agendai.common.Texts.clean(in.name()), in.slug(), in.timeZone(), phone, address);
+        return profileOf(t);
+    }
+
+    private void moveSlug(Tenant t, String wanted) {
+        SlugAlias own = aliases.findBySlugAndTenantId(wanted, t.getId()).orElse(null);
+        if (own != null) {
+            aliases.delete(own);
+        } else {
+            if (tenants.slugTaken(wanted)) throw ApiException.conflict(SLUG_TAKEN);
+            if (aliases.countByTenantId(t.getId()) >= MAX_OLD_SLUGS) throw ApiException.conflict(SLUG_LIMIT);
+        }
+        aliases.save(new SlugAlias(t.getSlug(), t.getId(), clock.instant()));
+    }
+
+    private static Profile profileOf(Tenant t) {
+        return new Profile(t.getName(), t.getSlug(), t.getTimeZone(), t.getContactPhone(), t.getAddress());
+    }
 
     @Transactional(readOnly = true)
     public Policy policy(UUID tenantId) {

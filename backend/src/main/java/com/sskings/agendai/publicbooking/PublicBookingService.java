@@ -54,13 +54,15 @@ public class PublicBookingService {
     private String publicUrl;
 
     /** Nome, fuso e o que o cliente precisa da política: quantos dias a agenda abre e o prazo para mudar. */
-    public record BusinessView(String name, String timeZone, int bookingWindowDays, int cancelUntilHours) {}
+    public record BusinessView(String name, String timeZone, int bookingWindowDays, int cancelUntilHours,
+                               @io.swagger.v3.oas.annotations.media.Schema(nullable = true) String contactPhone,
+                               @io.swagger.v3.oas.annotations.media.Schema(nullable = true) String address) {}
 
     @Transactional(readOnly = true)
     public BusinessView business(String slug) {
         PublicBusiness b = access.enter(slug);
         TenantService.Policy p = tenants.policyOf(b.id());
-        return new BusinessView(b.name(), b.timeZone(), p.bookingWindowDays(), p.cancelUntilHours());
+        return new BusinessView(b.name(), b.timeZone(), p.bookingWindowDays(), p.cancelUntilHours(), b.contactPhone(), b.address());
     }
 
     @Transactional(readOnly = true)
@@ -146,7 +148,7 @@ public class PublicBookingService {
                         Para cancelar ou remarcar (até %d h antes), use o seu link pessoal — não o compartilhe:
                         %s
                         """.formatted(business.name(), c.view().serviceName(), c.view().professionalName(), WHEN.format(c.view().start()),
-                        tenants.policyOf(business.id()).cancelUntilHours(), manageLink(slug, r.token())));
+                        tenants.policyOf(business.id()).cancelUntilHours(), manageLink(business.slug(), r.token())));
                 return queued(business.id(), new Outcome(c.view(), n, null));
             } catch (ApiException e) {
                 return new Outcome(null, null, e);
@@ -188,7 +190,7 @@ public class PublicBookingService {
                     O seu link pessoal continua o mesmo:
                     %s
                     """.formatted(business.name(), c.view().serviceName(), c.view().professionalName(), WHEN.format(c.view().start()),
-                    manageLink(slug, r.token()))), null));
+                    manageLink(business.slug(), r.token()))), null));
         }));
     }
 

@@ -9,6 +9,7 @@ import { AgendaPage } from './pages/AgendaPage'
 import { ConfirmEmailChangePage } from './pages/ConfirmEmailChangePage'
 import { ConfirmEmailPage } from './pages/ConfirmEmailPage'
 import { AvailabilityPage } from './pages/AvailabilityPage'
+import { BusinessPage } from './pages/BusinessPage'
 import { HomePage } from './pages/HomePage'
 import { HoursPage } from './pages/HoursPage'
 import { ManageBookingPage } from './pages/ManageBookingPage'
@@ -68,6 +69,7 @@ function StaffRoutes() {
           <Route path="bloqueios" element={<TimeOffPage />} />
           <Route path="horarios" element={<AvailabilityPage />} />
           <Route path="politica" element={<PolicyPage />} />
+          <Route path="estabelecimento" element={<BusinessPage />} />
         </Route>
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />

@@ -21,7 +21,8 @@ public class PublicAccess {
     /** Links gerados por {@link Slugs}: letras minúsculas, dígitos e hífen (com o sufixo "-2", "-3"... no máximo 60). */
     private static final String SLUG = "[a-z0-9-]{1,60}";
 
-    public record PublicBusiness(UUID id, String name, String timeZone) {}
+    /** {@code slug}: o link atual (a página pode ter sido aberta por um antigo; os e-mails levam o atual). */
+    public record PublicBusiness(UUID id, String name, String slug, String timeZone, String contactPhone, String address) {}
 
     private final TenantRepository tenants;
     private final DbSession db;
@@ -32,6 +33,6 @@ public class PublicAccess {
         UUID id = tenants.idBySlug(slug).orElseThrow(() -> ApiException.notFound(NOT_FOUND));
         db.enterTenant(id);
         Tenant t = tenants.findById(id).orElseThrow();
-        return new PublicBusiness(t.getId(), t.getName(), t.getTimeZone());
+        return new PublicBusiness(t.getId(), t.getName(), t.getSlug(), t.getTimeZone(), t.getContactPhone(), t.getAddress());
     }
 }

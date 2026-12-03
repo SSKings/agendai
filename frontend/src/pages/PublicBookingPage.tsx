@@ -20,6 +20,9 @@ export function PublicBookingPage() {
   const [business, services] = data
   return (
     <Shell title={business.name}>
+      {(business.contactPhone || business.address) && (
+        <p className="text-sm text-slate-600">{[business.address, business.contactPhone && `Telefone: ${business.contactPhone}`].filter(Boolean).join(' · ')}</p>
+      )}
       <section aria-labelledby="servicos" className="space-y-2">
         <h2 id="servicos" className="font-semibold text-slate-900">1. Escolha o serviço</h2>
         {services.length === 0 && <p className="text-slate-500">Nenhum serviço disponível no momento.</p>}

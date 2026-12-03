@@ -67,7 +67,9 @@ class PublicBookingIntegrationTest extends IntegrationTest {
         assertThat(business.get("timeZone").asString()).isEqualTo("America/Sao_Paulo");
         assertThat(business.get("bookingWindowDays").asInt()).isEqualTo(60);
         assertThat(business.get("cancelUntilHours").asInt()).isEqualTo(24);
-        assertThat(business.size()).as("nada além disso (nem id, nem link)").isEqualTo(4);
+        assertThat(business.get("contactPhone").isNull()).as("contato só se o dono cadastrar (3.5e2)").isTrue();
+        assertThat(business.get("address").isNull()).isTrue();
+        assertThat(business.size()).as("nada além disso (nem id, nem link)").isEqualTo(6);
 
         JsonNode services = body(anonymous(s.pub() + "/services"));
         assertThat(services).hasSize(1);

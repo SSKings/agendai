@@ -60,7 +60,7 @@ token). A partir da fase 1 a regra fica mais estrita (pendências da revisão da
   3.5a e 3.5b) e `known_devices` (aparelhos em que a conta já entrou: só o hash do cookie do aparelho, 20 por conta —
   3.5d). Sem `tenant_id` nem RLS por natureza; nunca saem pela API a não
   ser para o próprio usuário.
-- `tenants`, `memberships` (usuário × estabelecimento × papel), `professionals`, `services`, `professional_services`.
+- `tenants` (com contato e, em `tenant_slug_aliases`, os links antigos — 3.5e2), `memberships` (usuário × estabelecimento × papel), `professionals`, `services`, `professional_services`.
 - `working_hours` (por profissional e dia da semana, em minutos do dia no fuso local; a API troca a semana inteira
   de uma vez) e `time_off` (bloqueios em UTC; sem profissional = o estabelecimento inteiro).
 - `bookings`: `tenant_id`, `professional_id`, `service_id`, `customer_id`, `starts_at`/`ends_at` (o atendimento),

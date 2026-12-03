@@ -309,3 +309,15 @@ quando a conta existe). Contas de antes da 3.5b contam como confirmadas.
 preço: um passo a mais no cadastro, a mensagem de login recusado fica genérica (cita confirmação e bloqueio), e o
 cadastro depende do Redis (limite por destino) e do e-mail. Contas que nunca confirmam ficam até a limpeza da 3.5h.
 
+
+## ADR-015 — Link do estabelecimento editável: o antigo continua e não volta ao mercado
+
+**Contexto:** o link público (slug) vai nos e-mails já mandados — página de agendamento, link pessoal do cliente,
+descadastro dos lembretes. Trocá-lo quebraria esses e-mails; e liberar o antigo deixaria outro estabelecimento ficar
+com o endereço que os clientes deste conhecem (uma página falsa com o nome trocado).
+**Decisão (3.5e2):** trocar o link guarda o antigo como apelido (`tenant_slug_aliases`), que continua levando ao mesmo
+estabelecimento e conta como ocupado para todos os outros (`slug_taken`, `tenant_by_slug`). Até 3 antigos por
+estabelecimento; voltar a um antigo próprio é permitido (ele deixa de ser apelido e o atual vira um). Nada de
+redirecionamento HTTP: a página responde no endereço antigo como no novo.
+**Consequência:** nenhum link enviado quebra; um endereço usado uma vez fica com o estabelecimento enquanto ele existir
+(o encerramento, na 3.5g, decide o que acontece com eles). O teto de 3 evita que alguém acumule endereços.

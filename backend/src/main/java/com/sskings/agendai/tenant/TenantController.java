@@ -29,6 +29,17 @@ public class TenantController {
         return service.get(id);
     }
 
+    @GetMapping("/api/tenants/{id}/profile")
+    public TenantService.Profile profile(@PathVariable UUID id) {
+        return service.profile(id);
+    }
+
+    @org.springframework.web.bind.annotation.PutMapping("/api/tenants/{id}/profile")
+    public TenantService.Profile updateProfile(@PathVariable UUID id,
+                                               @jakarta.validation.Valid @org.springframework.web.bind.annotation.RequestBody TenantService.ProfileInput body) {
+        return service.updateProfile(id, body);
+    }
+
     @GetMapping("/api/tenants/{id}/policy")
     public TenantService.Policy policy(@PathVariable UUID id) {
         return service.policy(id);

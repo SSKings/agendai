@@ -153,6 +153,9 @@
       },
       "BusinessView" : {
         "properties" : {
+          "address" : {
+            "type" : [ "string", "null" ]
+          },
           "bookingWindowDays" : {
             "format" : "int32",
             "type" : "integer"
@@ -160,6 +163,9 @@
           "cancelUntilHours" : {
             "format" : "int32",
             "type" : "integer"
+          },
+          "contactPhone" : {
+            "type" : [ "string", "null" ]
           },
           "name" : {
             "type" : "string"
@@ -642,6 +648,60 @@
           }
         },
         "required" : [ "active", "hasAccount", "id", "name", "self", "serviceIds" ],
+        "type" : "object"
+      },
+      "Profile" : {
+        "properties" : {
+          "address" : {
+            "type" : [ "string", "null" ]
+          },
+          "contactPhone" : {
+            "type" : [ "string", "null" ]
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "slug" : {
+            "type" : "string"
+          },
+          "timeZone" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "name", "slug", "timeZone" ],
+        "type" : "object"
+      },
+      "ProfileInput" : {
+        "properties" : {
+          "address" : {
+            "maxLength" : 200,
+            "minLength" : 0,
+            "pattern" : "^[^\\p{Cc}\\p{Cf}\\u2028\\u2029]*$",
+            "type" : "string"
+          },
+          "contactPhone" : {
+            "pattern" : "[0-9 ()+.\\-]{10,25}",
+            "type" : "string"
+          },
+          "name" : {
+            "maxLength" : 100,
+            "minLength" : 0,
+            "pattern" : "^[^\\p{Cc}\\p{Cf}\\u2028\\u2029]*$",
+            "type" : "string"
+          },
+          "slug" : {
+            "maxLength" : 60,
+            "minLength" : 0,
+            "pattern" : "^[a-z0-9]+(-[a-z0-9]+)*$",
+            "type" : "string"
+          },
+          "timeZone" : {
+            "maxLength" : 64,
+            "minLength" : 0,
+            "type" : "string"
+          }
+        },
+        "required" : [ "name", "slug", "timeZone" ],
         "type" : "object"
       },
       "PublicBookingView" : {
@@ -1871,6 +1931,68 @@
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/Policy"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "tenant-controller" ]
+      }
+    },
+    "/api/tenants/{id}/profile" : {
+      "get" : {
+        "operationId" : "profile",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Profile"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "tenant-controller" ]
+      },
+      "put" : {
+        "operationId" : "updateProfile",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ProfileInput"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Profile"
                 }
               }
             },

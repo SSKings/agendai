@@ -452,6 +452,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/tenants/{id}/profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["profile"];
+        put: operations["updateProfile"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/tenants/{tenantId}/availability": {
         parameters: {
             query?: never;
@@ -738,10 +754,12 @@ export interface components {
             status: "PENDING" | "CONFIRMED" | "COMPLETED" | "NO_SHOW" | "CANCELLED" | "EXPIRED";
         };
         BusinessView: {
+            address?: string | null;
             /** Format: int32 */
             bookingWindowDays: number;
             /** Format: int32 */
             cancelUntilHours: number;
+            contactPhone?: string | null;
             name: string;
             timeZone: string;
         };
@@ -898,6 +916,20 @@ export interface components {
             name: string;
             self: boolean;
             serviceIds: string[];
+        };
+        Profile: {
+            address?: string | null;
+            contactPhone?: string | null;
+            name: string;
+            slug: string;
+            timeZone: string;
+        };
+        ProfileInput: {
+            address?: string;
+            contactPhone?: string;
+            name: string;
+            slug: string;
+            timeZone: string;
         };
         PublicBookingView: {
             /** Format: date-time */
@@ -1724,6 +1756,54 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["Policy"];
+                };
+            };
+        };
+    };
+    profile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Profile"];
+                };
+            };
+        };
+    };
+    updateProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProfileInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Profile"];
                 };
             };
         };

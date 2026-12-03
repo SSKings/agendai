@@ -9,7 +9,7 @@ desempenho da fase medidas. Nenhuma fase começa antes de a anterior estar merge
 | 1 — Agenda | Serviços, profissionais, expediente, horários livres, agendamento sem conflito | concluída (PRs #6–#10) |
 | 2 — Agendamento público | Link público, reserva temporária, confirmação por código, cancelar/remarcar | concluída (PRs #11–#14) |
 | 3 — Eventos e notificações | Outbox, RabbitMQ, worker, lembretes | em andamento: 3a a 3d1 concluídas (PRs #15, #16, #18, #21, #25, #26); falta 3d2 WhatsApp (espera as credenciais da API oficial) |
-| 3.5 — Conta e acesso | Recuperar senha, confirmar e-mail, avisos e limites da conta, editar conta e estabelecimento, RLS por papel, auditoria, ciclo de vida, sessões por aparelho, TOTP, termos | em andamento: 3.5a a 3.5e1 concluídas (PRs #27–#31); 3.5e2 editar o estabelecimento (#32) e 3.5f RLS por papel e auditoria em PR |
+| 3.5 — Conta e acesso | Recuperar senha, confirmar e-mail, avisos e limites da conta, editar conta e estabelecimento, RLS por papel, auditoria, ciclo de vida, sessões por aparelho, TOTP, termos | em andamento: 3.5a a 3.5e2 concluídas (PRs #27–#32); 3.5f RLS por papel e auditoria em PR (#33) |
 | 4 — Lista de espera e indicadores | Oferta de vaga, política de cancelamento, faltas, painel | |
 | 5 — Nuvem | Terraform na AWS, deploy contínuo, demo pública | |
 

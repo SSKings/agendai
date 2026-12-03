@@ -129,4 +129,27 @@ class AccountMailTest {
             Thread.currentThread().interrupt();
         }
     }
+
+    @Test
+    @DisplayName("Falha passageira do provedor: tenta de novo (até 3 vezes) antes de desistir")
+    void retries(CapturedOutput out) throws Exception {
+        doThrow(new IllegalStateException("fora")).doNothing().when(mailer).send(any(), any(), any());
+        AccountMail mail = new AccountMail(mailer, java.util.concurrent.Executors.newSingleThreadExecutor(), java.time.Duration.ofMillis(1));
+        mail.sendWithRetry(MSG);
+        verify(mailer, org.mockito.Mockito.times(2)).send("segredo@x.com", "Assunto", "texto");
+
+        Mailer down = mock(Mailer.class);
+        doThrow(new IllegalStateException("fora")).when(down).send(any(), any(), any());
+        AccountMail failing = new AccountMail(down, java.util.concurrent.Executors.newSingleThreadExecutor(), java.time.Duration.ofMillis(1));
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> failing.sendWithRetry(MSG)).isInstanceOf(IllegalStateException.class);
+        verify(down, org.mockito.Mockito.times(AccountMail.ATTEMPTS)).send(any(), any(), any());
+
+        Thread.currentThread().interrupt();   // interrompido na espera: não trava, segue para a próxima tentativa
+        Mailer once = mock(Mailer.class);
+        doThrow(new IllegalStateException("fora")).doNothing().when(once).send(any(), any(), any());
+        new AccountMail(once, java.util.concurrent.Executors.newSingleThreadExecutor(), java.time.Duration.ofSeconds(5)).sendWithRetry(MSG);
+        org.assertj.core.api.Assertions.assertThat(Thread.interrupted()).as("a interrupção foi preservada").isTrue();
+        mail.shutdown();
+        failing.shutdown();
+    }
 }

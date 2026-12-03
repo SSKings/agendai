@@ -105,8 +105,8 @@ espera as credenciais da API oficial. Em PRs pequenos, nesta ordem:
   domínio nos nomes que vão em e-mail; SPF/DKIM/DMARC documentados.
 - **3.5d** Avisos e limites da conta: e-mails de senha trocada, login de aparelho novo e conta bloqueada; limite e
   contagem de falhas na troca de senha.
-- **3.5e** Trocar e-mail (confirmação no novo, aviso no antigo) e nome; editar o estabelecimento (nome, link, fuso,
-  contato).
+- **3.5e** Em dois PRs: **3.5e1** trocar e-mail (confirmação no novo, aviso no antigo) e nome; **3.5e2** editar o
+  estabelecimento (nome, link, fuso, contato).
 - **3.5f** RLS por papel (`app_role()`, políticas de `memberships`/`tenants` só para o dono) e log de auditoria das
   ações sensíveis (sem dado pessoal, com retenção).
 - **3.5g** Ciclo de vida: excluir a conta e encerrar o estabelecimento (carência e exportação antes), sair da equipe,

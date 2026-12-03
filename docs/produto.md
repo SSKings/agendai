@@ -34,6 +34,9 @@ hora que deixam a cadeira vazia.
   quando alguém entra de um aparelho novo (com data, navegador, sistema e a rede aproximada). Errar a senha atual na
   troca de senha conta como tentativa errada.
 
+- **Nome e e-mail (3.5e1):** em "Sua conta", trocar o nome na hora; trocar o e-mail pede a senha atual e só vale
+  depois de abrir o link mandado ao endereço novo (24 h). O endereço antigo é avisado do pedido e da troca.
+
 ### Estabelecimento (dono)
 
 - Cadastro do estabelecimento: nome, link público (slug), fuso horário, endereço, contato.

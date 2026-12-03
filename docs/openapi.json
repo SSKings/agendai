@@ -171,6 +171,36 @@
         "required" : [ "bookingWindowDays", "cancelUntilHours", "name", "timeZone" ],
         "type" : "object"
       },
+      "ChangeEmailRequest" : {
+        "properties" : {
+          "currentPassword" : {
+            "maxLength" : 200,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "newEmail" : {
+            "format" : "email",
+            "maxLength" : 150,
+            "minLength" : 0,
+            "pattern" : "^[\\x21-\\x7E]+$",
+            "type" : "string"
+          }
+        },
+        "required" : [ "currentPassword", "newEmail" ],
+        "type" : "object"
+      },
+      "ChangeNameRequest" : {
+        "properties" : {
+          "name" : {
+            "maxLength" : 100,
+            "minLength" : 0,
+            "pattern" : "^[^\\p{Cc}\\p{Cf}\\u2028\\u2029]*$",
+            "type" : "string"
+          }
+        },
+        "required" : [ "name" ],
+        "type" : "object"
+      },
       "ChangePasswordRequest" : {
         "properties" : {
           "currentPassword" : {
@@ -209,6 +239,17 @@
           }
         },
         "required" : [ "email", "name", "phone" ],
+        "type" : "object"
+      },
+      "ConfirmEmailChangeRequest" : {
+        "properties" : {
+          "token" : {
+            "maxLength" : 100,
+            "minLength" : 0,
+            "type" : "string"
+          }
+        },
+        "required" : [ "token" ],
         "type" : "object"
       },
       "ConfirmEmailRequest" : {
@@ -969,6 +1010,27 @@
   },
   "openapi" : "3.1.0",
   "paths" : {
+    "/api/auth/email/change/confirm" : {
+      "post" : {
+        "operationId" : "confirmEmailChange",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ConfirmEmailChangeRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "account-controller" ]
+      }
+    },
     "/api/auth/email/confirm" : {
       "post" : {
         "operationId" : "confirmEmail",
@@ -1192,6 +1254,55 @@
           }
         },
         "tags" : [ "me-controller" ]
+      }
+    },
+    "/api/me/email" : {
+      "post" : {
+        "operationId" : "changeEmail",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ChangeEmailRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "202" : {
+            "description" : "Accepted"
+          }
+        },
+        "tags" : [ "account-controller" ]
+      }
+    },
+    "/api/me/name" : {
+      "put" : {
+        "operationId" : "changeName",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ChangeNameRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/UserView"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "account-controller" ]
       }
     },
     "/api/me/password" : {

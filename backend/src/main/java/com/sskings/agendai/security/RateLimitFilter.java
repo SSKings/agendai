@@ -73,7 +73,9 @@ public class RateLimitFilter extends OncePerRequestFilter {
 
     static boolean limited(String method, String path) {
         return "POST".equals(method) && path.startsWith("/api/auth/") && !path.equals("/api/auth/logout")
-                || "PUT".equals(method) && path.equals("/api/me/password");   // confere a senha atual: força bruta com token
+                // conferem a senha atual: força bruta com um token roubado
+                || "PUT".equals(method) && path.equals("/api/me/password")
+                || "POST".equals(method) && path.equals("/api/me/email");
     }
 
     static boolean publicPage(String method, String path) {

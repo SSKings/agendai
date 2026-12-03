@@ -7,6 +7,7 @@ const MESSAGES: Record<string, string> = {
     'Muitas tentativas erradas: a conta foi bloqueada por um tempo. Use "Esqueci a senha" para desbloquear agora.',
   'Too many requests': 'Muitas tentativas seguidas. Aguarde um minuto.',
   'Too many emails to this address': 'Já enviamos muitos códigos para este e-mail. Tente de novo mais tarde ou use outro endereço.',
+  'New email must be different from the current one': 'O e-mail novo precisa ser diferente do atual.',
   'Already owns a business': 'Você já tem um estabelecimento.',
   'Password does not match the signup': 'A senha não confere com a escolhida no cadastro.',
   'Password is too common. Choose a less predictable one': 'Senha muito comum. Escolha uma menos previsível.',

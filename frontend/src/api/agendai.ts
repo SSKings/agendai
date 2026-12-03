@@ -7,6 +7,9 @@ export const auth = {
   login: (email: string, password: string) => api.post<AuthResponse>('/api/auth/login', { email, password }),
   logout: () => api.post<void>('/api/auth/logout'),
   me: () => api.get<Me>('/api/me'),
+  changeName: (name: string) => api.put<AuthResponse['user']>('/api/me/name', { name }),
+  changeEmail: (newEmail: string, currentPassword: string) => api.post<void>('/api/me/email', { newEmail, currentPassword }),
+  confirmEmailChange: (token: string) => api.post<void>('/api/auth/email/change/confirm', { token }),
   createBusiness: (businessName: string) => api.post<Tenant>('/api/tenants', { businessName }),
   changePassword: (currentPassword: string, newPassword: string) =>
     api.put<AuthResponse>('/api/me/password', { currentPassword, newPassword }),

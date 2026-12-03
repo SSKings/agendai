@@ -25,7 +25,8 @@ class AccountToken {
     /** Para que o token serve: um token de uma finalidade nunca vale para outra. Validade máxima conferida pelo banco. */
     enum Purpose {
         PASSWORD_RESET(Duration.ofMinutes(30)),
-        EMAIL_VERIFY(Duration.ofHours(24));
+        EMAIL_VERIFY(Duration.ofHours(24)),
+        EMAIL_CHANGE(Duration.ofHours(24));
 
         final Duration validity;
 
@@ -57,9 +58,20 @@ class AccountToken {
     @Column(name = "used_at")
     private Instant usedAt;
 
+    /** Só na troca de e-mail: o endereço novo, que vale quando o link (mandado a ele) for usado. */
+    @Column(name = "new_email", updatable = false, length = 150)
+    private String newEmail;
+
     /** Token novo desta finalidade, com a validade dela a partir de {@code now}. */
     static AccountToken issue(UUID userId, Purpose purpose, String tokenHash, Instant now) {
         return new AccountToken(userId, purpose, tokenHash, now, now.plus(purpose.validity));
+    }
+
+    /** Pedido de troca de e-mail: o token leva o endereço novo. */
+    static AccountToken emailChange(UUID userId, String newEmail, String tokenHash, Instant now) {
+        AccountToken t = issue(userId, Purpose.EMAIL_CHANGE, tokenHash, now);
+        t.newEmail = newEmail;
+        return t;
     }
 
     AccountToken(UUID userId, Purpose purpose, String tokenHash, Instant createdAt, Instant expiresAt) {

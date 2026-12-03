@@ -55,7 +55,11 @@ public class TestcontainersConfiguration {
     /** SMTP de teste: guarda os e-mails e os mostra por uma API HTTP (MailBox lê o código de confirmação). */
     @Bean(initMethod = "start", destroyMethod = "stop")
     GenericContainer<?> mailpit() {
-        return new GenericContainer<>(DockerImageName.parse(MAILPIT_IMAGE)).withExposedPorts(1025, 8025);
+        // sem o teto padrão de 500 mensagens: desde a 3.5b todo cadastro dos testes manda e-mail (e a 3.5d, avisos de
+        // aparelho novo); ao passar do teto o Mailpit apaga as antigas em lote e o SMTP chegou a ficar sem responder
+        // por minutos no meio da suíte
+        return new GenericContainer<>(DockerImageName.parse(MAILPIT_IMAGE)).withExposedPorts(1025, 8025)
+                .withEnv("MP_MAX_MESSAGES", "0");
     }
 
     @Bean

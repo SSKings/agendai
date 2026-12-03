@@ -106,6 +106,17 @@ public class TenantService {
         memberships.flush();   // a FK de professionals.user_id (ON DELETE SET NULL) age já, dentro da transação
     }
 
+    /**
+     * Quem ainda não é dono de nenhum estabelecimento cria o seu (conta confirmada pelo "esqueci a senha", cujo negócio
+     * pendente foi descartado). Uma conta, um estabelecimento próprio: já dono → 409.
+     */
+    @Transactional
+    public TenantView createOwn(User owner, String name) {
+        if (memberships.ownsAny(owner.getId())) throw ApiException.conflict("Already owns a business");
+        Tenant t = createFor(owner, name);
+        return new TenantView(t.getId(), t.getName(), t.getSlug(), t.getTimeZone(), Role.OWNER);
+    }
+
     /** Os estabelecimentos de quem está logado (o RLS já restringe às participações dele). */
     @Transactional(readOnly = true)
     public List<TenantView> mine(UUID userId) {

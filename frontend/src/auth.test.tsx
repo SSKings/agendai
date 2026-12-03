@@ -6,6 +6,7 @@ import { ME, NO_SESSION, USER, mockApi, session } from './test/mockApi'
 import { getAccessToken } from './api/client'
 import { render } from '@testing-library/react'
 import { useAuth } from './auth/AuthContext'
+import type { Me } from './api/types'
 
 const logged = (extra: Record<string, unknown> = {}) => ({ 'POST /api/auth/refresh': session('tok'), 'GET /api/me': ME, ...extra })
 
@@ -134,14 +135,18 @@ describe('cadastro', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Criar conta' }))
   }
 
-  it('cria dono e estabelecimento e já entra; campos sem espaços nas pontas', async () => {
-    const m = mockApi({ 'POST /api/auth/refresh': NO_SESSION, 'POST /api/auth/register': [201, session('tok')], 'GET /api/me': ME })
+  it('envia o cadastro (sem espaços nas pontas) e pede para confirmar pelo e-mail, sem entrar', async () => {
+    const m = mockApi({ 'POST /api/auth/refresh': NO_SESSION, 'POST /api/auth/register': [202] })
     renderApp('/cadastro')
     await fill('Cadeira-Azul-77')
-    expect(await screen.findByRole('heading', { name: 'Olá, Ana!' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Confira seu e-mail' })).toBeInTheDocument()
+    expect(screen.getByText(/Enviamos um link para ana@teste.com/)).toBeInTheDocument()
     expect(m.last('POST', '/api/auth/register')!.body).toEqual({
       name: 'Ana Souza', businessName: 'Barbearia da Ana', email: 'ana@teste.com', password: 'Cadeira-Azul-77',
     })
+    expect(m.count('GET', '/api/me')).toBe(0)
+    await userEvent.click(screen.getByRole('link', { name: 'Voltar para entrar' }))
+    expect(await screen.findByRole('heading', { name: 'Entrar' })).toBeInTheDocument()
   })
 
   it('senha fora da regra: avisa antes de enviar', async () => {
@@ -153,11 +158,11 @@ describe('cadastro', () => {
     expect(m.count('POST', '/api/auth/register')).toBe(0)
   })
 
-  it('e-mail já cadastrado: mensagem da API traduzida', async () => {
-    mockApi({ 'POST /api/auth/refresh': NO_SESSION, 'POST /api/auth/register': [409, { status: 409, message: 'Email already in use' }] })
+  it('erro da API: mensagem traduzida', async () => {
+    mockApi({ 'POST /api/auth/refresh': NO_SESSION, 'POST /api/auth/register': [400, { status: 400, message: 'Password is too common. Choose a less predictable one' }] })
     renderApp('/cadastro')
     await fill('Cadeira-Azul-77')
-    expect(await screen.findByRole('alert')).toHaveTextContent('Este e-mail já tem cadastro.')
+    expect(await screen.findByRole('alert')).toHaveTextContent('Senha muito comum.')
   })
 
   it('link para entrar', async () => {
@@ -222,4 +227,73 @@ describe('área logada', () => {
     await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Senha atual incorreta.'))
     expect(screen.queryByRole('status')).not.toBeInTheDocument()
   })
+})
+
+describe('confirmar o cadastro pelo link', () => {
+  const TOKEN = 'B'.repeat(43)
+
+  it('tira o token da barra de endereço, confirma com a senha do cadastro e entra', async () => {
+    const m = mockApi({ 'POST /api/auth/refresh': NO_SESSION, 'POST /api/auth/email/confirm': session('tok'), 'GET /api/me': ME })
+    renderApp(`/confirmar-email#${TOKEN}`)
+    expect(await screen.findByRole('heading', { name: 'Confirmar cadastro' })).toBeInTheDocument()
+    expect(screen.getByTestId('location').textContent).toBe('/confirmar-email')
+    await userEvent.type(screen.getByLabelText('Senha'), 'Cadeira-Azul-77')
+    await userEvent.click(screen.getByRole('button', { name: 'Confirmar e entrar' }))
+    expect(await screen.findByRole('heading', { name: 'Olá, Ana!' })).toBeInTheDocument()
+    expect(m.last('POST', '/api/auth/email/confirm')!.body).toEqual({ token: TOKEN, password: 'Cadeira-Azul-77' })
+  })
+
+  it('senha diferente da do cadastro: mensagem própria', async () => {
+    mockApi({ 'POST /api/auth/refresh': NO_SESSION, 'POST /api/auth/email/confirm': [400, { status: 400, message: 'Password does not match the signup' }] })
+    renderApp(`/confirmar-email#${TOKEN}`)
+    await userEvent.type(await screen.findByLabelText('Senha'), 'Outra-123')
+    await userEvent.click(screen.getByRole('button', { name: 'Confirmar e entrar' }))
+    expect(await screen.findByText('A senha não confere com a escolhida no cadastro.')).toBeInTheDocument()
+  })
+
+  it('sem token: avisa e oferece cadastrar de novo', async () => {
+    mockApi({ 'POST /api/auth/refresh': NO_SESSION })
+    renderApp('/confirmar-email')
+    expect(await screen.findByText(/Link incompleto/)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('link', { name: 'cadastre-se de novo' }))
+    expect(await screen.findByRole('heading', { name: 'Cadastre seu negócio' })).toBeInTheDocument()
+  })
+})
+
+describe('conta sem estabelecimento', () => {
+  const EMPTY: Me = { ...ME, tenants: [] }
+
+  it('oferece criar o estabelecimento e mostra a lista depois', async () => {
+    let me: Me = EMPTY
+    const m = mockApi({
+      'POST /api/auth/refresh': session('tok'),
+      'GET /api/me': () => me,
+      'POST /api/tenants': () => ((me = ME), [201, ME.tenants[0]]),
+    })
+    renderApp('/')
+    await userEvent.type(await screen.findByLabelText('Nome do negócio'), ' Barbearia da Ana ')
+    await userEvent.click(screen.getByRole('button', { name: 'Criar' }))
+    expect(await screen.findByText('Seus estabelecimentos:')).toBeInTheDocument()
+    expect(m.last('POST', '/api/tenants')!.body).toEqual({ businessName: 'Barbearia da Ana' })
+  })
+
+  it('erro da API aparece traduzido', async () => {
+    mockApi({
+      'POST /api/auth/refresh': session('tok'),
+      'GET /api/me': EMPTY,
+      'POST /api/tenants': [409, { status: 409, message: 'Already owns a business' }],
+    })
+    renderApp('/')
+    await userEvent.type(await screen.findByLabelText('Nome do negócio'), 'Outra')
+    await userEvent.click(screen.getByRole('button', { name: 'Criar' }))
+    expect(await screen.findByText('Você já tem um estabelecimento.')).toBeInTheDocument()
+  })
+})
+
+it('link de confirmação vencido: mensagem traduzida', async () => {
+  mockApi({ 'POST /api/auth/refresh': NO_SESSION, 'POST /api/auth/email/confirm': [400, { status: 400, message: 'Invalid or expired link' }] })
+  renderApp(`/confirmar-email#${'C'.repeat(43)}`)
+  await userEvent.type(await screen.findByLabelText('Senha'), 'Cadeira-Azul-77')
+  await userEvent.click(screen.getByRole('button', { name: 'Confirmar e entrar' }))
+  expect(await screen.findByText(/Link inválido, já usado ou vencido/)).toBeInTheDocument()
 })

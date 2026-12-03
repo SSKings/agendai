@@ -51,6 +51,9 @@ public final class AuthDtos {
             @NotBlank @Size(max = 100) String token,
             @NotBlank @Pattern(regexp = PASSWORD_POLICY, message = "must have 8 to 72 characters, with letters and numbers") String newPassword) {}
 
+    /** Confirmar o cadastro pelo link do e-mail: o token (do fragmento da URL) e a senha escolhida no cadastro. */
+    public record ConfirmEmailRequest(@NotBlank @Size(max = 100) String token, @NotBlank @Size(max = 200) String password) {}
+
     /** "  Ana@X.com " e "ana@x.com" são a mesma conta. */
     static String normalizeEmail(String email) {
         return email == null ? null : email.strip().toLowerCase(Locale.ROOT);

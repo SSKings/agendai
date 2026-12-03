@@ -15,7 +15,6 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.Clock;
-import java.time.Duration;
 import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
@@ -37,7 +36,6 @@ import java.util.UUID;
 @Service
 public class PasswordReset {
 
-    static final Duration VALIDITY = Duration.ofMinutes(30);
     static final String INVALID_LINK = "Invalid or expired link";
     static final String RESET_PAGE = "/redefinir-senha";
     static final String FORGOT_PAGE = "/esqueci-senha";
@@ -47,21 +45,23 @@ public class PasswordReset {
     private final UserRepository users;
     private final AccountTokenRepository tokens;
     private final RefreshTokens refreshTokens;
-    private final ForgotPasswordLimits limits;
+    private final AccountEmailLimits limits;
     private final AccountMail mail;
+    private final Signups signups;
     private final PasswordEncoder encoder;
     private final TransactionTemplate tx;
     private final Clock clock;
     private final String publicUrl;
 
-    PasswordReset(UserRepository users, AccountTokenRepository tokens, RefreshTokens refreshTokens, ForgotPasswordLimits limits,
-                  AccountMail mail, PasswordEncoder encoder, TransactionTemplate tx, Clock clock,
+    PasswordReset(UserRepository users, AccountTokenRepository tokens, RefreshTokens refreshTokens, AccountEmailLimits limits,
+                  AccountMail mail, Signups signups, PasswordEncoder encoder, TransactionTemplate tx, Clock clock,
                   @Value("${agendai.public-url}") String publicUrl) {
         this.users = users;
         this.tokens = tokens;
         this.refreshTokens = refreshTokens;
         this.limits = limits;
         this.mail = mail;
+        this.signups = signups;
         this.encoder = encoder;
         this.tx = tx;
         this.clock = clock;
@@ -70,7 +70,7 @@ public class PasswordReset {
 
     /** Sem transação aqui: nenhuma conexão do banco presa durante as idas ao Redis, nada do banco no tempo da resposta. */
     public void forgot(String email, String ip) {
-        if (!limits.allow(ip, email)) return;
+        if (!limits.allow(AccountEmailLimits.Kind.FORGOT, ip, email)) return;
         mail.prepareAndSend(() -> tx.execute(status -> issue(email)));
     }
 
@@ -80,7 +80,7 @@ public class PasswordReset {
         if (user == null) return Optional.empty();
         String raw = Tokens.random();
         Instant now = clock.instant();
-        tokens.save(new AccountToken(user.getId(), AccountToken.Purpose.PASSWORD_RESET, Tokens.sha256(raw), now, now.plus(VALIDITY)));
+        tokens.save(AccountToken.issue(user.getId(), AccountToken.Purpose.PASSWORD_RESET, Tokens.sha256(raw), now));
         log.info("Link de redefinição de senha criado para o usuário {}", user.getId());
         return Optional.of(new AccountMail.Message(user.getEmail(), RESET_SUBJECT, """
                 Recebemos um pedido para redefinir a senha da sua conta no Agendaí.
@@ -111,6 +111,9 @@ public class PasswordReset {
         user.setFailedLogins(0);
         user.setLockCount(0);
         user.setLockedUntil(null);
+        // o link prova que o e-mail é dela: também confirma um cadastro pendente — mas sem o estabelecimento pendente,
+        // que pode ter sido digitado por outra pessoa (cadastro em nome dela); ela o cria depois de entrar
+        signups.complete(user, false);
         refreshTokens.revokeAll(user.getId());
         tokens.consumeAll(user.getId(), AccountToken.Purpose.PASSWORD_RESET, now);
         mail.sendAfterCommit(new AccountMail.Message(user.getEmail(), DONE_SUBJECT, """

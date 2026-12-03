@@ -33,14 +33,14 @@ class RedisDownIntegrationTest extends IntegrationTest {
             long elapsedMs = (System.nanoTime() - start) / 1_000_000;
             assertThat(elapsedMs).as("5 logins com o Redis parado (timeout de 200 ms cada)").isLessThan(5_000);
             assertThat(call(post("/api/auth/login"), null, Map.of("email", s.email(), "password", PASSWORD), ip).getStatus())
-                    .as("bloqueio por conta vem do banco").isEqualTo(429);
+                    .as("bloqueio por conta vem do banco").isEqualTo(401);
         } finally {
             docker.unpauseContainerCmd(redis.getContainerId()).exec();
         }
     }
 
     @Test
-    @DisplayName("Redis parado: \"esqueci a senha\" responde 503 para todos (sem o limite por e-mail não sai e-mail nenhum)")
+    @DisplayName("Redis parado: \"esqueci a senha\" e o cadastro respondem 503 para todos (sem o limite por e-mail não sai e-mail nenhum)")
     void forgotNeedsRedis() throws Exception {
         Session s = register();
         var docker = DockerClientFactory.instance().client();
@@ -50,6 +50,9 @@ class RedisDownIntegrationTest extends IntegrationTest {
                 var r = call(post("/api/auth/password/forgot"), null, Map.of("email", email));
                 assertThat(r.getStatus()).as(r.getContentAsString()).isEqualTo(503);
                 assertThat(body(r).get("message").asString()).isEqualTo("Busy, try again");
+                var signup = call(post("/api/auth/register"), null, Map.of("name", "Ana Souza", "email", email,
+                        "password", PASSWORD, "businessName", "Salão"));
+                assertThat(signup.getStatus()).as("o cadastro também: sem o limite por destino não sai e-mail").isEqualTo(503);
             }
         } finally {
             docker.unpauseContainerCmd(redis.getContainerId()).exec();

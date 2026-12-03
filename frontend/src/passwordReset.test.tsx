@@ -26,13 +26,13 @@ describe('esqueci a senha', () => {
     expect(await screen.findByText('Muitas tentativas seguidas. Aguarde um minuto.')).toBeInTheDocument()
   })
 
-  it('conta bloqueada: a mensagem do login aponta o caminho para desbloquear', async () => {
-    mockApi({ 'POST /api/auth/refresh': NO_SESSION, 'POST /api/auth/login': [429, { status: 429, message: 'Too many failed attempts. Try again later' }] })
+  it('login recusado: a mensagem aponta a confirmação do cadastro e o caminho para desbloquear', async () => {
+    mockApi({ 'POST /api/auth/refresh': NO_SESSION, 'POST /api/auth/login': [401, { status: 401, message: 'Invalid email or password' }] })
     renderApp('/entrar')
     await userEvent.type(await screen.findByLabelText('E-mail'), 'ana@teste.com')
     await userEvent.type(screen.getByLabelText('Senha'), 'Qualquer123')
     await userEvent.click(screen.getByRole('button', { name: 'Entrar' }))
-    expect(await screen.findByText(/use "Esqueci a senha" para desbloquear/)).toBeInTheDocument()
+    expect(await screen.findByText(/Confirme pelo link do e-mail.*"Esqueci a senha" desbloqueia na hora/)).toBeInTheDocument()
   })
 })
 

@@ -11,18 +11,28 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.UUID;
 
-/** Token de conta mandado por e-mail (V15): no banco só o SHA-256; uso único; validade de no máximo 1 h. */
+/** Token de conta mandado por e-mail (V15, V16): no banco só o SHA-256; uso único; validade curta por finalidade. */
 @Entity
 @Table(name = "account_tokens")
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 class AccountToken {
 
-    /** Para que o token serve: um token de uma finalidade nunca vale para outra. */
-    enum Purpose { PASSWORD_RESET }
+    /** Para que o token serve: um token de uma finalidade nunca vale para outra. Validade máxima conferida pelo banco. */
+    enum Purpose {
+        PASSWORD_RESET(Duration.ofMinutes(30)),
+        EMAIL_VERIFY(Duration.ofHours(24));
+
+        final Duration validity;
+
+        Purpose(Duration validity) {
+            this.validity = validity;
+        }
+    }
 
     @Id
     private UUID id;
@@ -46,6 +56,11 @@ class AccountToken {
     @Setter
     @Column(name = "used_at")
     private Instant usedAt;
+
+    /** Token novo desta finalidade, com a validade dela a partir de {@code now}. */
+    static AccountToken issue(UUID userId, Purpose purpose, String tokenHash, Instant now) {
+        return new AccountToken(userId, purpose, tokenHash, now, now.plus(purpose.validity));
+    }
 
     AccountToken(UUID userId, Purpose purpose, String tokenHash, Instant createdAt, Instant expiresAt) {
         this.id = UUID.randomUUID();

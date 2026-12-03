@@ -11,8 +11,10 @@ O nginx limita entrada/cadastro a 10/min por IP: rodar duas vezes seguidas pode 
 """
 import json
 import os
+import re
 import ssl
 import sys
+import time
 import urllib.error
 import urllib.request
 import uuid
@@ -104,10 +106,21 @@ def check(name, cond, detail=""):
 
 
 def register(name, business):
-    s, b, h = call("POST", "/api/auth/register", body={"name": name, "email": f"e2e-{uuid.uuid4().hex[:10]}@teste.com",
-                                                        "password": PASSWORD, "businessName": business})
-    if s != 201:
+    """Cadastro (3.5b): 202 sem corpo, link de confirmação por e-mail, confirmar com a senha → sessão."""
+    email = f"e2e-{uuid.uuid4().hex[:10]}@teste.com"
+    s, b, h = call("POST", "/api/auth/register", body={"name": name, "email": email, "password": PASSWORD, "businessName": business})
+    if s != 202:
         sys.exit(f"cadastro falhou ({s}): {b} — se for 429, espere 1 minuto")
+    mailpit = os.environ.get("MAILPIT_URL")
+    if not mailpit:
+        sys.exit("MAILPIT_URL é obrigatório: o cadastro só vale depois de confirmado pelo e-mail")
+    text = mailpit_text(mailpit, email, 'subject:"Confirme seu cadastro"')
+    m = re.search(r"/confirmar-email#([A-Za-z0-9_-]{43})", text or "")
+    if not m:
+        sys.exit(f"e-mail de confirmação não chegou para {email}")
+    s, b, h = call("POST", "/api/auth/email/confirm", body={"token": m.group(1), "password": PASSWORD})
+    if s != 200:
+        sys.exit(f"confirmação falhou ({s}): {b}")
     return b, h
 
 
@@ -116,7 +129,7 @@ def main():
     ana, h = register("Ana Souza", "Barbearia da Ana")
     raw_cookie, cookie = set_cookie(h)
     attrs = {a.strip().lower() for a in raw_cookie.split(";")[1:]}
-    check("cadastro devolve access token e cookie de refresh", ana["accessToken"] and cookie)
+    check("cadastro confirmado pelo e-mail devolve access token e cookie de refresh", ana["accessToken"] and cookie)
     check("cookie HttpOnly, Secure, SameSite=Strict, só em /api/auth",
           {"httponly", "secure", "samesite=strict", "path=/api/auth"} <= attrs, raw_cookie)
     s, me, _ = call("GET", "/api/me", ana["accessToken"])
@@ -250,8 +263,6 @@ def main():
 
     # ---- recuperação de senha (3.5a): pelo nginx (zona rígida do login), e-mail em segundo plano ----
     if mailpit:
-        import re
-        import time
         time.sleep(13)   # a zona "auth" do nginx (10/min, rajada de 5) já foi gasta pelos cadastros e logins acima
         s, b, _ = call("POST", "/api/auth/password/forgot", body={"email": eve["user"]["email"]})
         check("esqueci a senha: 202 sem corpo", s == 202 and b is None, s)

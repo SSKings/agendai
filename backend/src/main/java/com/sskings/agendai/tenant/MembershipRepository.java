@@ -12,6 +12,10 @@ public interface MembershipRepository extends JpaRepository<Membership, Membersh
 
     Optional<Membership> findByIdTenantIdAndIdUserId(UUID tenantId, UUID userId);
 
+    /** É dono de algum estabelecimento (o RLS mostra as participações do próprio usuário). */
+    @Query("select count(m) > 0 from Membership m where m.id.userId = :user and m.role = com.sskings.agendai.tenant.Role.OWNER")
+    boolean ownsAny(@Param("user") UUID userId);
+
     /** "Meus estabelecimentos" numa consulta só (o RLS já restringe às participações do usuário). */
     @Query("""
             select new com.sskings.agendai.tenant.TenantService$TenantView(t.id, t.name, t.slug, t.timeZone, m.role)

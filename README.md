@@ -11,7 +11,7 @@ atendimento. Cancelou? A vaga vai sozinha para quem está na lista de espera.
 > `main` o outbox transacional com RabbitMQ, o worker em processo separado (papéis `migrate`, `api` e `worker`) e a
 > operação dos eventos (alertas, reenvio da fila de falhas e limpeza — [docs/operacao.md](docs/operacao.md)), o
 > papel próprio do worker no banco e os lembretes por e-mail 24 h e 2 h antes, com descadastro; próximo passo:
-> WhatsApp (depois das credenciais). Em andamento, a fase 3.5 (conta e acesso): recuperação de senha por e-mail. Ver
+> WhatsApp (depois das credenciais). Em andamento, a fase 3.5 (conta e acesso): recuperação de senha e confirmação de e-mail no cadastro. Ver
 > [docs/roadmap.md](docs/roadmap.md).
 
 ## Princípios (não negociáveis)
@@ -44,7 +44,8 @@ cd backend && ./mvnw spring-boot:run     # sobe PostgreSQL (com os três usuári
 cd frontend && npm ci && npm run dev     # http://localhost:5173 (chama a API pelo proxy /api)
 ```
 
-E-mails de desenvolvimento (código de confirmação do agendamento pela página pública): caixa do Mailpit em
+E-mails de desenvolvimento (confirmação do cadastro — a conta só entra depois dela —, redefinição de senha, código de
+confirmação do agendamento pela página pública): caixa do Mailpit em
 http://localhost:8025 (sobe junto com o compose.yaml).
 
 Documentação interativa da API (só em dev): http://localhost:8080/swagger-ui.html

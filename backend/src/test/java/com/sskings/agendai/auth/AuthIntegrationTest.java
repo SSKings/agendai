@@ -29,18 +29,29 @@ class AuthIntegrationTest extends IntegrationTest {
     }
 
     @Test
-    @DisplayName("Cadastro: cria o dono e o estabelecimento (link a partir do nome), devolve o access token e o refresh em cookie seguro")
+    @DisplayName("Cadastro: 202 sem corpo; a conta só entra depois de confirmada (link + senha), que cria o estabelecimento e já devolve a sessão")
     void registerCreatesOwnerAndTenant() throws Exception {
         String email = email();
         MockHttpServletResponse r = call(post("/api/auth/register"), null, registerBody("  " + email.toUpperCase() + " ", PASSWORD));
-        assertThat(r.getStatus()).isEqualTo(201);
-        JsonNode b = body(r);
+        assertThat(r.getStatus()).isEqualTo(202);
+        assertThat(r.getContentAsString()).isEmpty();
+        assertThat(r.getHeader(HttpHeaders.SET_COOKIE)).as("nenhuma sessão antes de confirmar").isNull();
+        String token = confirmationToken(email);
+        assertError(login(email, PASSWORD, ip()), 401, AuthService.INVALID_LOGIN);
+        assertThat(ownerCount("SELECT count(*) FROM memberships m JOIN users u ON u.id = m.user_id WHERE u.email = ?", email))
+                .as("sem estabelecimento antes de confirmar").isZero();
+
+        assertError(confirm(token, "Errada12345"), 400, AuthService.SIGNUP_PASSWORD);
+        MockHttpServletResponse ok = confirm(token, PASSWORD);
+        assertThat(ok.getStatus()).isEqualTo(200);
+        JsonNode b = body(ok);
         assertThat(b.get("accessToken").asString()).isNotBlank();
         assertThat(b.get("user").get("email").asString()).isEqualTo(email);
         assertThat(b.has("refreshToken")).as("o refresh nunca vai no corpo").isFalse();
-        String cookie = r.getHeader(HttpHeaders.SET_COOKIE);
+        String cookie = ok.getHeader(HttpHeaders.SET_COOKIE);
         assertThat(cookie).contains("agendai_refresh=").contains("HttpOnly").contains("Secure").contains("SameSite=Strict")
                 .contains("Path=/api/auth").contains("Max-Age=2592000");
+        assertError(confirm(token, PASSWORD), 400, AuthService.INVALID_LINK);
 
         JsonNode me = body(call(get("/api/me"), b.get("accessToken").asString(), null));
         assertThat(me.get("tenants")).hasSize(1);
@@ -48,6 +59,63 @@ class AuthIntegrationTest extends IntegrationTest {
         assertThat(me.get("tenants").get(0).get("slug").asString()).startsWith("salao-da-ana");
         assertThat(me.get("tenants").get(0).get("role").asString()).isEqualTo("OWNER");
         assertThat(me.get("tenants").get(0).get("timeZone").asString()).isEqualTo("America/Sao_Paulo");
+        assertThat(login(email, PASSWORD, ip()).getStatus()).isEqualTo(200);
+    }
+
+    @Test
+    @DisplayName("Cadastro com e-mail que já tem conta: a mesma resposta; nada muda na conta e o dono recebe um aviso")
+    void registerExistingEmail() throws Exception {
+        Session s = register();
+        MockHttpServletResponse dup = call(post("/api/auth/register"), null, registerBody(s.email(), "Pirilampo9182"));
+        assertThat(dup.getStatus()).isEqualTo(202);
+        assertThat(dup.getContentAsString()).isEmpty();
+        assertThat(mailBox.awaitTextTo(s.email(), "Tentativa de cadastro")).contains("http://localhost:5173/esqueci-senha");
+        assertThat(mailBox.countTo(s.email(), "Confirme seu cadastro")).as("só o do cadastro original").isEqualTo(1);
+        assertThat(login(s.email(), PASSWORD, ip()).getStatus()).as("senha de antes").isEqualTo(200);
+        assertThat(call(get("/api/me"), s.token(), null).getStatus()).as("sessão de antes continua").isEqualTo(200);
+    }
+
+    @Test
+    @DisplayName("Cadastro repetido antes de confirmar: os dados novos valem, o link antigo não; o link não ativa sem a senha do cadastro")
+    void registerAgainBeforeConfirming() throws Exception {
+        String email = email();
+        call(post("/api/auth/register"), null, registerBody(email, PASSWORD));
+        String first = confirmationToken(email);
+        Map<String, Object> again = registerBody(email, "Pirilampo9182");
+        again.put("businessName", "Estúdio Novo");
+        again.put("name", "Bia Lima");
+        assertThat(call(post("/api/auth/register"), null, again).getStatus()).isEqualTo(202);
+        assertThat(mailBox.awaitCountTo(email, "Confirme seu cadastro", 2)).isEqualTo(2);
+        String second = confirmationToken(email);
+        assertThat(second).isNotEqualTo(first);
+        assertError(confirm(first, "Pirilampo9182"), 400, AuthService.INVALID_LINK);
+        assertError(confirm(second, PASSWORD), 400, AuthService.SIGNUP_PASSWORD);
+        MockHttpServletResponse ok = confirm(second, "Pirilampo9182");
+        assertThat(ok.getStatus()).isEqualTo(200);
+        JsonNode me = body(call(get("/api/me"), body(ok).get("accessToken").asString(), null));
+        assertThat(me.get("tenants").get(0).get("name").asString()).isEqualTo("Estúdio Novo");
+        assertThat(me.get("name").asString()).isEqualTo("Bia Lima");
+    }
+
+    @Test
+    @DisplayName("Link de confirmação vence em 24 h; o mesmo limite por destino do 'esqueci a senha' (3/h), com orçamento próprio")
+    void confirmationExpiryAndLimits() throws Exception {
+        String email = email();
+        call(post("/api/auth/register"), null, registerBody(email, PASSWORD));
+        String token = confirmationToken(email);
+        clock.advance(Duration.ofHours(24).plusSeconds(1));
+        assertError(confirm(token, PASSWORD), 400, AuthService.INVALID_LINK);
+        assertError(confirm("curto", PASSWORD), 400, AuthService.INVALID_LINK);
+        assertError(confirm("A".repeat(43), PASSWORD), 400, AuthService.INVALID_LINK);
+
+        clock.advance(Duration.ofHours(1));
+        for (int i = 0; i < 4; i++) assertThat(call(post("/api/auth/register"), null, registerBody(email, PASSWORD)).getStatus()).isEqualTo(202);
+        assertThat(mailBox.awaitCountTo(email, "Confirme seu cadastro", 4)).as("1 de antes + 3 desta hora").isEqualTo(4);
+        Thread.sleep(500);
+        assertThat(mailBox.countTo(email, "Confirme seu cadastro")).isEqualTo(4);
+        assertThat(call(post("/api/auth/password/forgot"), null, Map.of("email", email)).getStatus())
+                .as("o cadastro não gasta o 'esqueci a senha'").isEqualTo(202);
+        assertThat(mailBox.awaitCountTo(email, "Redefinir sua senha", 1)).isEqualTo(1);
     }
 
     @Test
@@ -64,13 +132,8 @@ class AuthIntegrationTest extends IntegrationTest {
     }
 
     @Test
-    @DisplayName("Cadastro recusa e-mail repetido, senha fraca (comum, disfarçada ou com o nome do app) e campo extra")
+    @DisplayName("Cadastro recusa senha fraca (comum, disfarçada ou com o nome do app) e campo extra")
     void registerValidation() throws Exception {
-        String email = email();
-        assertThat(call(post("/api/auth/register"), null, registerBody(email, PASSWORD)).getStatus()).isEqualTo(201);
-        MockHttpServletResponse dup = call(post("/api/auth/register"), null, registerBody(email, PASSWORD));
-        assertThat(dup.getStatus()).isEqualTo(409);
-        assertThat(body(dup).get("message").asString()).isEqualTo("Email already in use");
         for (String weak : new String[]{"password1", "99s3nh499"}) {
             assertError(call(post("/api/auth/register"), null, registerBody(email(), weak)), 400, PasswordStrength.TOO_COMMON);
         }
@@ -114,15 +177,32 @@ class AuthIntegrationTest extends IntegrationTest {
     }
 
     @Test
+    @DisplayName("Login sem oráculo: e-mail inexistente, senha errada, conta bloqueada (mesmo com a senha certa) e conta não confirmada respondem igual")
+    void loginSameResponse() throws Exception {
+        Session locked = register();
+        for (int i = 0; i < 5; i++) login(locked.email(), "Errada12345", ip());
+        String pending = email();
+        call(post("/api/auth/register"), null, registerBody(pending, PASSWORD));
+        confirmationToken(pending);
+        String ghost = login(email(), PASSWORD, ip()).getContentAsString();
+        for (MockHttpServletResponse r : new MockHttpServletResponse[]{login(locked.email(), PASSWORD, ip()),
+                login(pending, PASSWORD, ip()), login(locked.email(), "Errada12345", ip())}) {
+            assertThat(r.getStatus()).isEqualTo(401);
+            assertThat(r.getContentAsString()).isEqualTo(ghost);
+        }
+        assertThat(ownerCount("SELECT failed_logins FROM users WHERE email = ?", pending)).as("conta não confirmada com a senha certa: não é falha").isZero();
+    }
+
+    @Test
     @DisplayName("Bloqueio progressivo: 5 falhas → 15 min (nem a senha certa entra); o 2º bloqueio seguido dura 30 min; acertar zera")
     void lockout() throws Exception {
         Session s = register();
         for (int i = 0; i < 5; i++) assertThat(login(s.email(), "Errada12345", ip()).getStatus()).isEqualTo(401);
-        assertError(login(s.email(), PASSWORD, ip()), 429, AuthService.LOCKED);
+        assertError(login(s.email(), PASSWORD, ip()), 401, AuthService.INVALID_LOGIN);
         clock.advance(Duration.ofMinutes(16));
         for (int i = 0; i < 5; i++) login(s.email(), "Errada12345", ip());
         clock.advance(Duration.ofMinutes(16));
-        assertThat(login(s.email(), PASSWORD, ip()).getStatus()).as("2º bloqueio: 30 min").isEqualTo(429);
+        assertThat(login(s.email(), PASSWORD, ip()).getStatus()).as("2º bloqueio: 30 min").isEqualTo(401);
         clock.advance(Duration.ofMinutes(15));
         assertThat(login(s.email(), PASSWORD, ip()).getStatus()).isEqualTo(200);
         for (int i = 0; i < 4; i++) login(s.email(), "Errada12345", ip());
@@ -149,7 +229,7 @@ class AuthIntegrationTest extends IntegrationTest {
         // o 8º dobraria para 32 h: fica em 24 h
         for (int i = 0; i < 5; i++) login(s.email(), "Errada12345", ip());
         clock.advance(Duration.ofHours(23).plusMinutes(59));
-        assertError(login(s.email(), PASSWORD, ip()), 429, AuthService.LOCKED);   // ainda bloqueado antes de 24 h
+        assertError(login(s.email(), PASSWORD, ip()), 401, AuthService.INVALID_LOGIN);   // ainda bloqueado antes de 24 h
         clock.advance(Duration.ofMinutes(2));
         assertThat(login(s.email(), PASSWORD, ip()).getStatus()).as("liberado depois de 24 h").isEqualTo(200);
     }

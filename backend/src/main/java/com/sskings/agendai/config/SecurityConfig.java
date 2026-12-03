@@ -68,7 +68,7 @@ public class SecurityConfig {
                         .accessDeniedHandler((req, res, ex) -> write(res, 403, "Access denied")))
                 .authorizeHttpRequests(a -> {
                     a.requestMatchers(HttpMethod.POST, "/api/auth/register", "/api/auth/login", "/api/auth/refresh",
-                            "/api/auth/password/forgot", "/api/auth/password/reset").permitAll()
+                            "/api/auth/password/forgot", "/api/auth/password/reset", "/api/auth/email/confirm").permitAll()
                      .requestMatchers(HttpMethod.GET, "/actuator/health").permitAll()
                      // só o worker expõe as métricas, e só no localhost do container (application-worker.yml); na API o
                      // endpoint nem existe (404)

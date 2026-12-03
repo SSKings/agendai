@@ -54,7 +54,7 @@ public class MailBox {
         long until = System.nanoTime() + java.time.Duration.ofSeconds(20).toNanos();
         int count = countTo(to, subject);
         while (count < n && System.nanoTime() < until) {
-            Thread.sleep(100);
+            Thread.sleep(25);
             count = countTo(to, subject);
         }
         return count;

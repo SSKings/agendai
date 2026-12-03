@@ -11,9 +11,13 @@ import java.util.UUID;
 
 public interface UserRepository extends JpaRepository<User, UUID> {
 
-    boolean existsByEmail(String email);
-
     Optional<User> findByEmail(String email);
+
+    /** Só o necessário para conferir a senha, sem trazer (nem travar) a linha: o BCrypt do login roda fora da trava. */
+    record Credentials(UUID id, String passwordHash) {}
+
+    @Query("select new com.sskings.agendai.user.UserRepository$Credentials(u.id, u.passwordHash) from User u where u.email = :email")
+    Optional<Credentials> credentialsOf(@Param("email") String email);
 
     /** Linha travada ao redefinir a senha: não se mistura com um login contando falhas ao mesmo tempo. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)

@@ -14,6 +14,7 @@ import com.sskings.agendai.user.UserRepository;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
@@ -146,16 +147,8 @@ public class AuthService {
      */
     @Transactional(noRollbackFor = ApiException.class)   // a falha contada precisa ser gravada mesmo com o 400
     public Session changePassword(User current, ChangePasswordRequest req) {
-        User user = users.findByIdForUpdate(current.getId()).orElseThrow(() -> ApiException.unauthorized("Authentication required"));
+        User user = checkCurrentPassword(current.getId(), req.currentPassword());
         Instant now = clock.instant();
-        if (user.getLockedUntil() != null && user.getLockedUntil().isAfter(now)) throw ApiException.tooManyRequests(LOCKED);
-        if (!encoder.matches(req.currentPassword(), user.getPasswordHash())) {
-            registerFailure(user, now);
-            throw ApiException.badRequest("Invalid password");
-        }
-        user.setFailedLogins(0);       // acertou a senha atual: como no login, a escada do bloqueio recomeça
-        user.setLockCount(0);
-        user.setLockedUntil(null);
         if (encoder.matches(req.newPassword(), user.getPasswordHash())) {
             throw ApiException.badRequest("New password must be different from the current one");
         }
@@ -165,8 +158,29 @@ public class AuthService {
         refreshTokens.revokeAll(user.getId());
         // quem trocou a senha por desconfiar do e-mail não deixa um link de redefinição valendo na caixa
         accountTokens.consumeAll(user.getId(), AccountToken.Purpose.PASSWORD_RESET, now);
+        accountTokens.consumeAll(user.getId(), AccountToken.Purpose.EMAIL_CHANGE, now);   // e um pedido de troca de e-mail aberto
         notices.passwordChanged(user);
         return session(user);
+    }
+
+    /**
+     * Confere a senha atual de quem está logado, antes de uma mudança sensível (senha, e-mail): a linha travada; conta
+     * bloqueada → 429 sem conferir; errada → conta como falha de login (o mesmo bloqueio progressivo) e 400; certa →
+     * a escada do bloqueio recomeça. Devolve o usuário travado nesta transação.
+     */
+    @Transactional(propagation = Propagation.MANDATORY, noRollbackFor = ApiException.class)
+    User checkCurrentPassword(UUID userId, String password) {
+        User user = users.findByIdForUpdate(userId).orElseThrow(() -> ApiException.unauthorized("Authentication required"));
+        Instant now = clock.instant();
+        if (user.getLockedUntil() != null && user.getLockedUntil().isAfter(now)) throw ApiException.tooManyRequests(LOCKED);
+        if (!encoder.matches(password, user.getPasswordHash())) {
+            registerFailure(user, now);
+            throw ApiException.badRequest("Invalid password");
+        }
+        user.setFailedLogins(0);
+        user.setLockCount(0);
+        user.setLockedUntil(null);
+        return user;
     }
 
     /** Usuário gerenciado nesta transação. Some só numa corrida (apagado depois de o filtro validar o token): 401. */

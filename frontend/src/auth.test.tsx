@@ -306,3 +306,64 @@ it('link de confirmação vencido: mensagem traduzida', async () => {
   await userEvent.click(screen.getByRole('button', { name: 'Confirmar e entrar' }))
   expect(await screen.findByText(/Link inválido, já usado ou vencido/)).toBeInTheDocument()
 })
+
+describe('conta: nome e e-mail', () => {
+  const logged = (extra: Record<string, unknown> = {}) => ({ 'POST /api/auth/refresh': session('tok'), 'GET /api/me': ME, ...extra })
+
+  it('troca o nome (sem espaços nas pontas) e confirma', async () => {
+    const m = mockApi(logged({ 'PUT /api/me/name': { ...USER, name: 'Ana Lima' } }))
+    renderApp('/conta')
+    const field = await screen.findByLabelText('Nome')
+    await userEvent.clear(field)
+    await userEvent.type(field, ' Ana Lima ')
+    await userEvent.click(screen.getByRole('button', { name: 'Salvar nome' }))
+    expect(await screen.findByText('Nome atualizado.')).toBeInTheDocument()
+    expect(m.last('PUT', '/api/me/name')!.body).toEqual({ name: 'Ana Lima' })
+  })
+
+  it('erro ao trocar o nome aparece traduzido', async () => {
+    mockApi(logged({ 'PUT /api/me/name': [400, { status: 400, message: 'Validation failed', errors: ['name: must not contain links or email addresses'] }] }))
+    renderApp('/conta')
+    await userEvent.click(await screen.findByRole('button', { name: 'Salvar nome' }))
+    expect(await screen.findByText(/Nomes não podem ter endereço de site/)).toBeInTheDocument()
+  })
+
+  it('pede a troca do e-mail com a senha e avisa que o link foi para o endereço novo', async () => {
+    const m = mockApi(logged({ 'POST /api/me/email': [202] }))
+    renderApp('/conta')
+    await userEvent.type(await screen.findByLabelText('E-mail novo'), ' nova@teste.com ')
+    await userEvent.type(screen.getByLabelText('Senha atual (para confirmar)'), 'Antiga123')
+    await userEvent.click(screen.getByRole('button', { name: 'Pedir troca' }))
+    expect(await screen.findByText(/Enviamos um link para nova@teste.com/)).toBeInTheDocument()
+    expect(m.last('POST', '/api/me/email')!.body).toEqual({ newEmail: 'nova@teste.com', currentPassword: 'Antiga123' })
+  })
+
+  it('pedido recusado (mesmo e-mail): mensagem traduzida', async () => {
+    mockApi(logged({ 'POST /api/me/email': [400, { status: 400, message: 'New email must be different from the current one' }] }))
+    renderApp('/conta')
+    await userEvent.type(await screen.findByLabelText('E-mail novo'), 'ana@teste.com')
+    await userEvent.type(screen.getByLabelText('Senha atual (para confirmar)'), 'Antiga123')
+    await userEvent.click(screen.getByRole('button', { name: 'Pedir troca' }))
+    expect(await screen.findByText('O e-mail novo precisa ser diferente do atual.')).toBeInTheDocument()
+  })
+
+  it('confirma o e-mail novo pelo link, tirando o token da barra de endereço', async () => {
+    const m = mockApi({ 'POST /api/auth/email/change/confirm': [204] })
+    renderApp(`/confirmar-novo-email#${'D'.repeat(43)}`)
+    expect(screen.getByTestId('location').textContent).toBe('/confirmar-novo-email')
+    expect(m.count('POST', '/api/auth/email/change/confirm')).toBe(0)
+    await userEvent.click(await screen.findByRole('button', { name: 'Usar este e-mail na minha conta' }))
+    expect(await screen.findByText(/entre com o e-mail novo/)).toBeInTheDocument()
+    expect(m.last('POST', '/api/auth/email/change/confirm')!.body).toEqual({ token: 'D'.repeat(43) })
+  })
+
+  it('link vencido: mensagem traduzida; sem token: link incompleto', async () => {
+    mockApi({ 'POST /api/auth/email/change/confirm': [400, { status: 400, message: 'Invalid or expired link' }] })
+    const { unmount } = renderApp(`/confirmar-novo-email#${'E'.repeat(43)}`)
+    await userEvent.click(await screen.findByRole('button', { name: 'Usar este e-mail na minha conta' }))
+    expect(await screen.findByText(/Link inválido, já usado ou vencido/)).toBeInTheDocument()
+    unmount()
+    renderApp('/confirmar-novo-email')
+    expect(await screen.findByText(/Link incompleto/)).toBeInTheDocument()
+  })
+})

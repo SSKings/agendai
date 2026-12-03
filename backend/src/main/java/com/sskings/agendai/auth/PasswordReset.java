@@ -116,6 +116,9 @@ public class PasswordReset {
         signups.complete(user, false);
         refreshTokens.revokeAll(user.getId());
         tokens.consumeAll(user.getId(), AccountToken.Purpose.PASSWORD_RESET, now);
+        // quem redefine pelo endereço atual retoma a conta: um pedido de troca de e-mail aberto (talvez de quem tinha a
+        // senha) deixa de valer
+        tokens.consumeAll(user.getId(), AccountToken.Purpose.EMAIL_CHANGE, now);
         mail.sendAfterCommit(new AccountMail.Message(user.getEmail(), DONE_SUBJECT, """
                 A senha da sua conta no Agendaí acabou de ser redefinida pelo link enviado a este e-mail, e todas as \
                 sessões abertas foram encerradas.

@@ -55,6 +55,21 @@ public final class AuthDtos {
     /** Confirmar o cadastro pelo link do e-mail: o token (do fragmento da URL) e a senha escolhida no cadastro. */
     public record ConfirmEmailRequest(@NotBlank @Size(max = 100) String token, @NotBlank @Size(max = 200) String password) {}
 
+    /** Trocar o nome da conta (as mesmas regras do cadastro). */
+    public record ChangeNameRequest(@NotBlank @Size(max = 100) @PlainText @NoLinks String name) {}
+
+    /** Pedir a troca do e-mail: o endereço novo (regras do cadastro) e a senha atual. */
+    public record ChangeEmailRequest(
+            @NotBlank @Email @Size(max = 150) @Pattern(regexp = "^[\\x21-\\x7E]+$", message = "must use only ASCII characters") String newEmail,
+            @NotBlank @Size(max = 200) String currentPassword) {
+        public ChangeEmailRequest {
+            newEmail = normalizeEmail(newEmail);
+        }
+    }
+
+    /** Confirmar o e-mail novo pelo link mandado a ele. */
+    public record ConfirmEmailChangeRequest(@NotBlank @Size(max = 100) String token) {}
+
     /** "  Ana@X.com " e "ana@x.com" são a mesma conta. */
     static String normalizeEmail(String email) {
         return email == null ? null : email.strip().toLowerCase(Locale.ROOT);

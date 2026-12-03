@@ -6,6 +6,7 @@ import { pendingInvite } from './lib/pendingInvite'
 import { AcceptInvitePage } from './pages/AcceptInvitePage'
 import { AccountPage } from './pages/AccountPage'
 import { AgendaPage } from './pages/AgendaPage'
+import { ConfirmEmailChangePage } from './pages/ConfirmEmailChangePage'
 import { ConfirmEmailPage } from './pages/ConfirmEmailPage'
 import { AvailabilityPage } from './pages/AvailabilityPage'
 import { HomePage } from './pages/HomePage'
@@ -41,6 +42,7 @@ export function App() {
       <Route path="/agendar/:slug/lembretes" element={<RemindersPage />} />
       {/* link do e-mail de redefinir senha: sem renovar sessão (redefinir encerra todas) */}
       <Route path="/redefinir-senha" element={<ResetPasswordPage />} />
+      <Route path="/confirmar-novo-email" element={<ConfirmEmailChangePage />} />
       <Route path="*" element={<AuthProvider><StaffRoutes /></AuthProvider>} />
     </Routes>
   )

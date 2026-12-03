@@ -9,7 +9,7 @@ desempenho da fase medidas. Nenhuma fase começa antes de a anterior estar merge
 | 1 — Agenda | Serviços, profissionais, expediente, horários livres, agendamento sem conflito | concluída (PRs #6–#10) |
 | 2 — Agendamento público | Link público, reserva temporária, confirmação por código, cancelar/remarcar | concluída (PRs #11–#14) |
 | 3 — Eventos e notificações | Outbox, RabbitMQ, worker, lembretes | em andamento: 3a a 3d1 concluídas (PRs #15, #16, #18, #21, #25, #26); falta 3d2 WhatsApp (espera as credenciais da API oficial) |
-| 3.5 — Conta e acesso | Recuperar senha, confirmar e-mail, avisos e limites da conta, editar conta e estabelecimento, RLS por papel, auditoria, ciclo de vida, sessões por aparelho, TOTP, termos | em andamento: 3.5a a 3.5c concluídas (PRs #27, #28, #29); 3.5d avisos e limites da conta em PR |
+| 3.5 — Conta e acesso | Recuperar senha, confirmar e-mail, avisos e limites da conta, editar conta e estabelecimento, RLS por papel, auditoria, ciclo de vida, sessões por aparelho, TOTP, termos | em andamento: 3.5a a 3.5d concluídas (PRs #27–#30); 3.5e1 nome e e-mail da conta em PR (#31); 3.5e2 editar o estabelecimento |
 | 4 — Lista de espera e indicadores | Oferta de vaga, política de cancelamento, faltas, painel | |
 | 5 — Nuvem | Terraform na AWS, deploy contínuo, demo pública | |
 
@@ -105,8 +105,8 @@ espera as credenciais da API oficial. Em PRs pequenos, nesta ordem:
   domínio nos nomes que vão em e-mail; SPF/DKIM/DMARC documentados.
 - **3.5d** Avisos e limites da conta: e-mails de senha trocada, login de aparelho novo e conta bloqueada; limite e
   contagem de falhas na troca de senha.
-- **3.5e** Trocar e-mail (confirmação no novo, aviso no antigo) e nome; editar o estabelecimento (nome, link, fuso,
-  contato).
+- **3.5e** Em dois PRs: **3.5e1** trocar e-mail (confirmação no novo, aviso no antigo) e nome; **3.5e2** editar o
+  estabelecimento (nome, link, fuso, contato).
 - **3.5f** RLS por papel (`app_role()`, políticas de `memberships`/`tenants` só para o dono) e log de auditoria das
   ações sensíveis (sem dado pessoal, com retenção).
 - **3.5g** Ciclo de vida: excluir a conta e encerrar o estabelecimento (carência e exportação antes), sair da equipe,

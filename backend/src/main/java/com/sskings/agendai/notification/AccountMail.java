@@ -34,21 +34,28 @@ public class AccountMail {
 
     static final int THREADS = 2;
     static final int QUEUE = 100;
+    static final int ATTEMPTS = 3;
 
     /** Um e-mail de texto puro. */
     public record Message(String to, String subject, String text) {}
 
     private final Mailer mailer;
     private final ExecutorService executor;
+    private final java.time.Duration backoff;
 
     @Autowired
     AccountMail(Mailer mailer) {
-        this(mailer, executor());
+        this(mailer, executor(), java.time.Duration.ofSeconds(1));
     }
 
     AccountMail(Mailer mailer, ExecutorService executor) {
+        this(mailer, executor, java.time.Duration.ofSeconds(1));
+    }
+
+    AccountMail(Mailer mailer, ExecutorService executor, java.time.Duration backoff) {
         this.mailer = mailer;
         this.executor = executor;
+        this.backoff = backoff;
     }
 
     /**
@@ -88,13 +95,37 @@ public class AccountMail {
         try {
             executor.execute(() -> {
                 try {
-                    preparation.get().ifPresent(m -> mailer.send(m.to(), m.subject(), m.text()));
+                    preparation.get().ifPresent(this::sendWithRetry);
                 } catch (RuntimeException e) {
                     log.warn("E-mail da conta não enviado: {}", e.getClass().getSimpleName());
                 }
             });
         } catch (RejectedExecutionException e) {
             log.warn("E-mail da conta descartado: fila cheia ({}) ou API encerrando", QUEUE);
+        }
+    }
+
+    /**
+     * Falha passageira do provedor (conexão recusada, tempo esgotado) não perde o e-mail de cara: mais duas tentativas,
+     * com 1 s e 2 s de espera, na própria linha de envio (fora de qualquer requisição). Persistindo, a falha sobe.
+     */
+    void sendWithRetry(Message m) {
+        for (int attempt = 1; ; attempt++) {
+            try {
+                mailer.send(m.to(), m.subject(), m.text());
+                return;
+            } catch (RuntimeException e) {
+                if (attempt >= ATTEMPTS) throw e;
+                pause(attempt * backoff.toMillis());
+            }
+        }
+    }
+
+    private static void pause(long millis) {
+        try {
+            Thread.sleep(millis);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
         }
     }
 

@@ -282,8 +282,8 @@ viraria um 503 só para quem tem conta.
 **Decisão:** os e-mails da conta saem pela API numa fila curta em memória (`AccountMail`: duas linhas de envio, até
 100 na fila por instância; cheia, descarta com aviso). O "esqueci a senha" só conta os limites na requisição; procurar
 a conta, gravar o token (transação própria) e enviar acontecem na fila. Os avisos de algo que a requisição fez (senha
-redefinida) entram na fila só depois do commit. Falha do provedor vai para o log sem o endereço e não desfaz a
-operação. No banco fica só o hash do token (`account_tokens`). Só o módulo `auth` usa a fila (ArchUnit).
+redefinida) entram na fila só depois do commit. Falha do provedor é tentada de novo duas vezes (1 s e 2 s depois, na linha de envio; 3.5e1);
+persistindo, vai para o log sem o endereço e não desfaz a operação. No banco fica só o hash do token (`account_tokens`). Só o módulo `auth` usa a fila (ArchUnit).
 **Consequência:** o tempo do "esqueci a senha" não depende de haver conta e o token não passa por disco nenhum além da
 caixa do destinatário. O preço: e-mail na fila se perde se a API cair antes de enviá-lo (a pessoa pede de novo) —
 aceitável para um pedido que o próprio usuário repete; não serve para avisos que precisam chegar (esses continuam no

@@ -44,6 +44,8 @@ class RateLimitFilterTest {
         assertThat(RateLimitFilter.limited("PUT", "/api/me/password")).as("troca de senha confere a senha atual").isTrue();
         assertThat(RateLimitFilter.limited("GET", "/api/me/password")).isFalse();
         assertThat(RateLimitFilter.limited("PUT", "/api/me")).isFalse();
+        assertThat(RateLimitFilter.limited("POST", "/api/me/email")).as("troca de e-mail confere a senha atual").isTrue();
+        assertThat(RateLimitFilter.limited("PUT", "/api/me/email")).isFalse();
         assertThat(RateLimitFilter.publicPage("GET", "/api/public/barbearia")).isTrue();
         assertThat(RateLimitFilter.publicPage("GET", "/api/publicx")).isFalse();
         assertThat(RateLimitFilter.publicPage("GET", "/api/tenants/x")).isFalse();

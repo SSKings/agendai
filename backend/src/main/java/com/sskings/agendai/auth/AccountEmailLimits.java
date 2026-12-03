@@ -27,7 +27,7 @@ class AccountEmailLimits {
 
     /** Qual pedido: cada um conta à parte (o cadastro não gasta o "esqueci a senha" de ninguém). */
     enum Kind {
-        FORGOT("rl:forgot:"), SIGNUP("rl:signup:");
+        FORGOT("rl:forgot:"), SIGNUP("rl:signup:"), EMAIL_CHANGE("rl:email-change:");
 
         final String prefix;
 

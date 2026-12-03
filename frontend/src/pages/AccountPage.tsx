@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { auth } from '../api/agendai'
 import { useAuth } from '../auth/AuthContext'
 import { Alert, Field, Submit } from '../components/fields'
 import { useSubmit } from '../components/useSubmit'
@@ -33,6 +34,52 @@ export function AccountPage() {
         {done && <Alert kind="success">Senha trocada. As sessões em outros aparelhos foram encerradas.</Alert>}
         <Submit busy={busy}>Trocar senha</Submit>
       </form>
+      <NameForm />
+      <EmailForm />
     </section>
+  )
+}
+
+function NameForm() {
+  const { me, reload } = useAuth()
+  const [name, setName] = useState(me!.name)   // a página só abre logada (Gate): me existe
+  const [done, setDone] = useState(false)
+  const { busy, error, onSubmit } = useSubmit(async () => {
+    setDone(false)
+    await auth.changeName(name.trim())
+    await reload()
+    setDone(true)
+  }, 'Não foi possível trocar o nome.')
+  return (
+    <form className="mt-6 space-y-4 rounded-2xl bg-white p-6 shadow-sm ring-1 ring-slate-200" onSubmit={onSubmit}>
+      <h2 className="font-semibold text-slate-900">Seu nome</h2>
+      <Field label="Nome" autoComplete="name" required maxLength={100} value={name} onChange={(e) => setName(e.target.value)} />
+      {error && <Alert>{error}</Alert>}
+      {done && <Alert kind="success">Nome atualizado.</Alert>}
+      <Submit busy={busy}>Salvar nome</Submit>
+    </form>
+  )
+}
+
+function EmailForm() {
+  const [newEmail, setNewEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [sent, setSent] = useState<string | null>(null)
+  const { busy, error, onSubmit } = useSubmit(async () => {
+    setSent(null)
+    await auth.changeEmail(newEmail.trim(), password)
+    setSent(newEmail.trim())
+    setNewEmail('')
+    setPassword('')
+  }, 'Não foi possível pedir a troca do e-mail.')
+  return (
+    <form className="mt-6 space-y-4 rounded-2xl bg-white p-6 shadow-sm ring-1 ring-slate-200" onSubmit={onSubmit}>
+      <h2 className="font-semibold text-slate-900">Trocar e-mail</h2>
+      <Field label="E-mail novo" type="email" autoComplete="email" required maxLength={150} value={newEmail} onChange={(e) => setNewEmail(e.target.value)} />
+      <Field label="Senha atual (para confirmar)" type="password" autoComplete="current-password" required maxLength={200} value={password} onChange={(e) => setPassword(e.target.value)} />
+      {error && <Alert>{error}</Alert>}
+      {sent && <Alert kind="success">Enviamos um link para {sent}. A troca só vale depois de você abrir o link (vale 24 horas).</Alert>}
+      <Submit busy={busy}>Pedir troca</Submit>
+    </form>
   )
 }

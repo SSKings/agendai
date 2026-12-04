@@ -322,7 +322,7 @@ class AuthIntegrationTest extends IntegrationTest {
     }
 
     @Test
-    @DisplayName("Logout revoga tudo: access token, todos os refresh (de todos os aparelhos) e limpa o cookie")
+    @DisplayName("Logout (3.5h1) encerra a sessão deste aparelho: access token, refresh e cookie; o outro aparelho segue")
     void logout() throws Exception {
         Session s = register();
         String otherDevice = refreshCookie(login(s.email(), PASSWORD, ip()));
@@ -331,7 +331,7 @@ class AuthIntegrationTest extends IntegrationTest {
         assertThat(r.getHeader(HttpHeaders.SET_COOKIE)).contains("agendai_refresh=;").contains("Max-Age=0");
         assertThat(call(get("/api/me"), s.token(), null).getStatus()).isEqualTo(401);
         assertThat(refresh(s.refresh()).getStatus()).isEqualTo(401);
-        assertThat(refresh(otherDevice).getStatus()).isEqualTo(401);
+        assertThat(refresh(otherDevice).getStatus()).as("o outro aparelho segue logado").isEqualTo(200);
         assertThat(call(post("/api/auth/logout"), null, null).getStatus()).isEqualTo(401);
     }
 

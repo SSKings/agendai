@@ -16,6 +16,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 class JwtServiceTest {
 
+    static final java.util.UUID SID = java.util.UUID.randomUUID();
+
     static final String SECRET = "test-secret-only-for-tests-0123456789-abcdefghijklmnopqrstuvwxyz";
     private final MutableClock clock = new MutableClock();
     private final JwtService jwt = new JwtService(new AgendaiProperties(new AgendaiProperties.Jwt(SECRET, 15),
@@ -27,11 +29,12 @@ class JwtServiceTest {
     void roundTrip() {
         User u = new User("Ana", "ana@x.com", "hash", Instant.now());
         u.revokeTokens();
-        String token = jwt.generate(u);
+        String token = jwt.generate(u, SID);
         assertThat(token).isNotBlank();
         JwtService.Claims c = jwt.validate(token);
         assertThat(c.userId()).isEqualTo(u.getId());
         assertThat(c.version()).isEqualTo(1);
+        assertThat(c.sessionId()).as("a sessão do token (3.5h1)").isEqualTo(SID);
         clock.advance(Duration.ofMinutes(15).minusSeconds(1));
         assertThat(jwt.validate(token).userId()).as("1 s antes de vencer").isEqualTo(u.getId());
         clock.advance(Duration.ofSeconds(2));
@@ -42,7 +45,7 @@ class JwtServiceTest {
     @DisplayName("Recusa: adulterado, outro segredo, outro emissor, sem versão, sujeito que não é UUID, lixo")
     void rejects() {
         User u = new User("Ana", "ana@x.com", "hash", Instant.now());
-        String good = jwt.generate(u);
+        String good = jwt.generate(u, SID);
         Algorithm real = Algorithm.HMAC256(SECRET);
         assertThat(jwt.validate(good.substring(0, good.length() - 2) + "xx")).isNull();
         assertThat(jwt.validate(JWT.create().withIssuer("agendai-api").withSubject(u.getId().toString()).withClaim("ver", 0)
@@ -53,6 +56,10 @@ class JwtServiceTest {
                 .withExpiresAt(clock.instant().plusSeconds(60)).sign(real))).isNull();
         assertThat(jwt.validate(JWT.create().withIssuer("agendai-api").withSubject("admin").withClaim("ver", 0)
                 .withExpiresAt(clock.instant().plusSeconds(60)).sign(real))).isNull();
+        assertThat(jwt.validate(JWT.create().withIssuer("agendai-api").withSubject(u.getId().toString()).withClaim("ver", 0)
+                .withExpiresAt(clock.instant().plusSeconds(60)).sign(real))).as("sem sessão").isNull();
+        assertThat(jwt.validate(JWT.create().withIssuer("agendai-api").withSubject(u.getId().toString()).withClaim("ver", 0)
+                .withClaim("sid", "x").withExpiresAt(clock.instant().plusSeconds(60)).sign(real))).as("sessão que não é UUID").isNull();
         assertThat(jwt.validate("abc")).isNull();
     }
 
@@ -68,7 +75,7 @@ class JwtServiceTest {
             org.assertj.core.api.Assertions.assertThatThrownBy(() -> new JwtService(props(blank), clock))
                     .as(String.valueOf(blank)).isInstanceOf(IllegalStateException.class).hasMessageStartingWith("JWT_SECRET");
         }
-        assertThat(new JwtService(props(SECRET), clock, false).validate(jwt.generate(new User("Ana", "ana@x.com", "hash", clock.instant()))))
+        assertThat(new JwtService(props(SECRET), clock, false).validate(jwt.generate(new User("Ana", "ana@x.com", "hash", clock.instant()), SID)))
                 .as("com segredo, não exigir não muda nada").isNotNull();
     }
 
@@ -78,9 +85,9 @@ class JwtServiceTest {
         for (String blank : new String[]{null, "", "  "}) {
             JwtService noSecret = new JwtService(props(blank), clock, false);
             User u = new User("Ana", "ana@x.com", "hash", clock.instant());
-            assertThat(noSecret.validate(noSecret.generate(u))).as("o próprio processo ainda funciona").isNotNull();
-            assertThat(noSecret.validate(jwt.generate(u))).as("token da API (outro segredo): " + blank).isNull();
-            assertThat(new JwtService(props(blank), clock, false).validate(noSecret.generate(u))).as("cada processo sorteia a sua").isNull();
+            assertThat(noSecret.validate(noSecret.generate(u, SID))).as("o próprio processo ainda funciona").isNotNull();
+            assertThat(noSecret.validate(jwt.generate(u, SID))).as("token da API (outro segredo): " + blank).isNull();
+            assertThat(new JwtService(props(blank), clock, false).validate(noSecret.generate(u, SID))).as("cada processo sorteia a sua").isNull();
         }
     }
 }

@@ -32,4 +32,19 @@ class CurrentUserTest {
         assertThat(CurrentUser.get()).isSameAs(ana);
         assertThat(CurrentUser.id()).contains(ana.getId());
     }
+
+    @Test
+    @DisplayName("Sessão (3.5h1) só a do token validado: sem autenticação ou sem a sessão nos detalhes → 401")
+    void sessionId() {
+        assertThatThrownBy(CurrentUser::sessionId).isInstanceOf(ApiException.class).hasMessage("Authentication required");
+        User ana = new User("Ana", "ana@x.com", "hash", Instant.now());
+        var auth = new UsernamePasswordAuthenticationToken(ana, null, java.util.List.of());
+        SecurityContextHolder.getContext().setAuthentication(auth);
+        assertThatThrownBy(CurrentUser::sessionId).as("sem detalhes").isInstanceOf(ApiException.class);
+        auth.setDetails("nao-e-uuid");
+        assertThatThrownBy(CurrentUser::sessionId).as("detalhe de outro tipo").isInstanceOf(ApiException.class);
+        java.util.UUID sid = java.util.UUID.randomUUID();
+        auth.setDetails(sid);
+        assertThat(CurrentUser.sessionId()).isEqualTo(sid);
+    }
 }

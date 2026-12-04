@@ -24,20 +24,24 @@ class RefreshTokens {
     static final String INVALID = "Invalid session";
 
     private final RefreshTokenRepository tokens;
+    private final UserSessionRepository sessions;
     private final Duration ttl;
     private final Clock clock;
 
-    RefreshTokens(RefreshTokenRepository tokens, AgendaiProperties props, Clock clock) {
+    RefreshTokens(RefreshTokenRepository tokens, UserSessionRepository sessions, AgendaiProperties props, Clock clock) {
         this.tokens = tokens;
+        this.sessions = sessions;
         this.ttl = Duration.ofDays(props.refresh().ttlDays());
         this.clock = clock;
     }
 
-    record Issued(String raw, UUID userId) {}
+    record Issued(String raw, UUID userId, UUID sessionId) {}
 
+    /** Login novo (3.5h1): uma sessão para o aparelho ({@code device}: rótulo da lista fechada) e o primeiro token. */
     @Transactional(propagation = Propagation.MANDATORY)
-    String issue(UUID userId) {
-        return issue(userId, UUID.randomUUID());
+    Issued start(UUID userId, String device) {
+        UserSession session = sessions.save(new UserSession(userId, device, clock.instant()));
+        return new Issued(issue(userId, session.getId()), userId, session.getId());
     }
 
     /** Usa o token e devolve o novo. Inválido, vencido, revogado ou reusado → 401 (sem dizer qual). */
@@ -48,17 +52,45 @@ class RefreshTokens {
         Instant now = clock.instant();
         if (current.getUsedAt() != null) {
             tokens.revokeFamily(current.getFamilyId(), now);   // gravado mesmo com o 401 (noRollbackFor)
+            sessions.revokeOne(current.getFamilyId(), now);   // a data da primeira revogação fica (conta a limpeza)
             log.warn("Refresh token reusado: família {} do usuário {} revogada", current.getFamilyId(), current.getUserId());
             throw ApiException.unauthorized(INVALID);
         }
         if (current.getRevokedAt() != null || !now.isBefore(current.getExpiresAt())) throw ApiException.unauthorized(INVALID);
+        // a sessão encerrada (pela lista de aparelhos) não renova, mesmo com um token ainda não usado; UPDATE condicional:
+        // nunca regrava a linha inteira (o que reabriria uma sessão encerrada entre a leitura e a escrita)
+        if (sessions.touch(current.getFamilyId(), now) == 0) throw ApiException.unauthorized(INVALID);
         current.setUsedAt(now);
-        return new Issued(issue(current.getUserId(), current.getFamilyId()), current.getUserId());
+        return new Issued(issue(current.getUserId(), current.getFamilyId()), current.getUserId(), current.getFamilyId());
     }
 
+    /**
+     * Todas as sessões da conta (troca ou redefinição de senha). Os tokens antes das sessões: uma renovação em curso
+     * trava o token dela, então ou termina antes (e a sessão é encerrada aqui depois) ou acha o token revogado.
+     */
     @Transactional(propagation = Propagation.MANDATORY)
     void revokeAll(UUID userId) {
-        tokens.revokeAllOf(userId, clock.instant());
+        Instant now = clock.instant();
+        tokens.revokeAllOf(userId, now);
+        sessions.revokeAllOf(userId, now);
+    }
+
+    /** Uma sessão da própria conta (sair; encerrar um aparelho na lista). Já encerrada ou de outra conta: false. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    boolean revoke(UUID userId, UUID sessionId) {
+        if (sessions.findById(sessionId).filter(s -> s.getUserId().equals(userId)).isEmpty()) return false;
+        Instant now = clock.instant();
+        if (sessions.revokeOne(sessionId, now) == 0) return false;   // já encerrada
+        tokens.revokeFamily(sessionId, now);
+        return true;
+    }
+
+    /** As outras sessões da conta, menos a desta requisição. Quantas encerrou. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    int revokeOthers(UUID userId, UUID keep) {
+        Instant now = clock.instant();
+        tokens.revokeOthersOf(userId, keep, now);
+        return sessions.revokeOthers(userId, keep, now);
     }
 
     private String issue(UUID userId, UUID familyId) {

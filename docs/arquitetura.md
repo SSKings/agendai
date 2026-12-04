@@ -58,7 +58,8 @@ token). A partir da fase 1 a regra fica mais estrita (pendências da revisão da
   finalidade, validade curta por finalidade — redefinir senha até 1 h, confirmar cadastro ou e-mail novo até 48 h no
   banco —, uso único; na troca de e-mail, o endereço novo espera no token, `new_email`;
   3.5a e 3.5b) e `known_devices` (aparelhos em que a conta já entrou: só o hash do cookie do aparelho, 20 por conta —
-  3.5d). Sem `tenant_id` nem RLS por natureza; nunca saem pela API a não
+  3.5d) e `user_sessions` (uma por login: rótulo do aparelho, criação, último uso, revogação; os refresh tokens
+  pertencem a ela — 3.5h1, emenda ao ADR-005). Sem `tenant_id` nem RLS por natureza; nunca saem pela API a não
   ser para o próprio usuário.
 - `tenants` (com contato e, em `tenant_slug_aliases`, os links antigos — 3.5e2), `memberships` (usuário × estabelecimento × papel), `professionals`, `services`, `professional_services`.
 - `working_hours` (por profissional e dia da semana, em minutos do dia no fuso local; a API troca a semana inteira
@@ -123,7 +124,7 @@ A mesma imagem roda em três papéis (perfis do Spring; em dev e nos testes, sem
 | `migrate` | aplica as migrações (Flyway, dono das tabelas) e sai | HTTP, RabbitMQ, componentes de fundo |
 | `redrive` | comando avulso: devolve a fila de falhas e sai (ambiente do worker) | HTTP, consumir, outbox, jobs, migrar |
 | `api` | HTTP (atrás do nginx); grava o outbox na transação | falar com o RabbitMQ (autoconfiguração excluída), jobs, migrar |
-| `worker` | publica o outbox, consome as filas, declara a topologia, jobs (expiração de pendentes, retenção, vigia dos eventos, limpeza, lembretes) | HTTP da API (`server.port=-1`; health na 8081 só no localhost), migrar, consultar tabela de estabelecimento (usuário próprio no banco, só as funções dele — 3c1) |
+| `worker` | publica o outbox, consome as filas, declara a topologia, jobs (expiração de pendentes, retenção, vigia dos eventos, limpeza dos eventos e das contas, lembretes, purga dos encerrados) | HTTP da API (`server.port=-1`; health na 8081 só no localhost), migrar, consultar tabela de estabelecimento (usuário próprio no banco, só as funções dele — 3c1) |
 
 Cada componente de fundo liga por propriedade (`agendai.outbox.enabled`, `agendai.worker.enabled`,
 `agendai.jobs.enabled`), e os perfis (`application-{migrate,api,worker}.yml`) só as combinam. Ordem de subida: banco
@@ -209,13 +210,13 @@ ignora), então sem versão nova.
 
 - Login: o BCrypt roda dentro da transação com a linha do usuário travada; mover a verificação para fora e gravar as
   falhas num `UPDATE` atômico, e dimensionar o pool do Hikari com teste de carga.
-- `refresh_tokens`: job de limpeza dos vencidos (com trava distribuída) e índice parcial dos ativos.
+- ~~`refresh_tokens`: job de limpeza dos vencidos (com trava distribuída)~~ (3.5h1: `AccountsCleanup`); índice parcial dos ativos.
 - Página pública (2a): falta o cenário k6 dela (o cache entrou na 2d, ADR-012; medir com e sem); cerca de 10 idas ao banco por consulta de horários
   (o fuso é lido duas vezes); o limite de 120/min por IP pode pegar clientes atrás de CGNAT da operadora — medir e
   ajustar (ADR-011).
 - Convite (1d): cadastro só de profissional (hoje o cadastro sempre cria um estabelecimento); `ProfessionalView.self`
   depende do usuário logado — para a página pública da fase 2, o vínculo deve vir em `/api/me`; o `Actor` faz uma
-  consulta a mais por requisição (pode vir junto com a participação); limpeza de convites antigos.
+  consulta a mais por requisição (pode vir junto com a participação); ~~limpeza de convites antigos~~ (3.5h1).
 - Fronteiras: principal próprio (DTO) em vez da entidade `User` no contexto de segurança; regra ArchUnit sem ciclos
   entre pacotes (`user` ↔ `tenant`, `user` ↔ `security`).
 - Métrica (Micrometer) para "Redis indisponível", além do log.

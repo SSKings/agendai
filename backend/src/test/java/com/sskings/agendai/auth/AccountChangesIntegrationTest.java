@@ -59,6 +59,10 @@ class AccountChangesIntegrationTest extends IntegrationTest {
         assertThat(e.get("devices")).hasSize(1);
         assertThat(e.get("devices").get(0).get("firstSeen").asString()).isNotBlank();
         assertThat(e.get("devices").get(0).get("lastSeen").asString()).isNotBlank();
+        assertThat(e.get("sessions")).as("as sessões (3.5h1)").hasSize(1);
+        assertThat(e.get("sessions").get(0).get("device").asString()).isEqualTo("navegador desconhecido no sistema desconhecido");
+        assertThat(e.get("sessions").get(0).get("createdAt").asString()).isNotBlank();
+        assertThat(e.get("sessions").get(0).get("revokedAt").isNull()).isTrue();
         assertThat(r.getContentAsString()).doesNotContain("password").doesNotContain("Hash").doesNotContain("token")
                 .doesNotContain("failed").doesNotContain("$2");
         assertThat(ownerCount("SELECT count(*) FROM audit_log WHERE action = 'account.exported' AND actor_id = ?::uuid AND target_id = ?::uuid",

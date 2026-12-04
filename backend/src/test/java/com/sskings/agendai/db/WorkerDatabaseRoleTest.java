@@ -38,7 +38,8 @@ class WorkerDatabaseRoleTest extends IntegrationTest {
             Map.entry("reminder_address_hash", "nenhum"),
             Map.entry("app_role", "api"), Map.entry("audit_write", "api"), Map.entry("audit_recent", "api"),
             Map.entry("audit_purge", "worker"), Map.entry("memberships_keep_owner", "nenhum"),
-            Map.entry("tenants_purge_closed", "worker"));   // só dentro das funções acima (que rodam como o dono)
+            Map.entry("tenants_purge_closed", "worker"), Map.entry("accounts_cleanup", "worker"),
+            Map.entry("invites_purge", "worker"));   // só dentro das funções acima (que rodam como o dono)
 
     /** Tabelas fora da regra "a API faz DML, o worker nada". */
     static final Map<String, String> WORKER_TABLES = Map.of("processed_events", "INSERT");

@@ -21,6 +21,13 @@ public final class CurrentUser {
         return find().map(User::getId);
     }
 
+    /** A sessão (aparelho) da requisição, do token validado (3.5h1). */
+    public static UUID sessionId() {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        if (auth != null && auth.getDetails() instanceof UUID sid) return sid;
+        throw ApiException.unauthorized("Authentication required");
+    }
+
     private static Optional<User> find() {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
         return auth != null && auth.getPrincipal() instanceof User user ? Optional.of(user) : Optional.empty();

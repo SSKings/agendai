@@ -23,6 +23,14 @@ class ArchitectureTest {
             .importPackages("com.sskings.agendai");
 
     @Test
+    @DisplayName("security não depende de auth: a sessão do token chega pela interface JwtAuthFilter.SessionCheck (3.5h1)")
+    void securityDoesNotDependOnAuth() {
+        noClasses().that().resideInAPackage("..security..")
+                .should().dependOnClassesThat().resideInAPackage("..auth..")
+                .check(APP);
+    }
+
+    @Test
     @DisplayName("Controllers não falam com repositórios: tudo passa por um serviço (onde ficam as regras e o guard)")
     void controllersUseServices() {
         noClasses().that().areAnnotatedWith(RestController.class)

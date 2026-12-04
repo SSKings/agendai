@@ -63,6 +63,18 @@ publicados há mais de 7 dias (o conteúdo já tinha saído na publicação) e o
 pendentes nunca: esperam o broker voltar. Lotes de 5000, até 20 por passada; se todos vierem cheios, o log avisa
 `Limpeza dos eventos não acompanhou` — suba `AGENDAI_CLEANUP_BATCH` ou rode mais vezes (`AGENDAI_CLEANUP_EVERY`).
 
+O worker também limpa as contas (`AccountsCleanup`, de hora em hora, uma réplica por vez; função `accounts_cleanup`,
+V25, com os prazos no banco): refresh tokens vencidos há 7 dias e sessões encerradas (ou sem token) há 7 dias; links
+de conta vencidos há 1 dia; contas nunca confirmadas com mais de 7 dias e sem link valendo; a escada do bloqueio de
+login de quem não se bloqueia há 30 dias. E os convites terminados há 30 dias (`InvitesCleanup`, a cada 6 h, função
+`invites_purge`). Lotes de 1000 por tipo, até 20 por passada; o log diz só contagens; se todos vierem cheios, avisa
+`Limpeza das contas não acompanhou` (ou `dos convites`) — rode mais vezes (`AGENDAI_ACCOUNTS_EVERY`,
+`AGENDAI_INVITES_EVERY`).
+
+**Atualização para a versão das sessões por aparelho (V25):** pare a API antes de migrar (`dc stop api` e depois o
+`up -d` de sempre): uma API antiga de pé depois da migração grava refresh token sem sessão e o login dela dá erro. Todos
+os access tokens emitidos antes caem uma vez; o front renova sozinho pelo refresh, ninguém precisa entrar de novo.
+
 ## Lembretes
 
 O worker (`Reminders`, a cada minuto) manda por e-mail o lembrete 24 h e 2 h antes de cada atendimento confirmado,

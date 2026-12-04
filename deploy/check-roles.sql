@@ -52,7 +52,13 @@ BEGIN
        OR has_function_privilege(worker, 'tenant_by_slug(text)', 'EXECUTE')
        OR (to_regprocedure('reminder_link(uuid, varchar)') IS NOT NULL
            AND (has_function_privilege(app, 'reminder_link(uuid, varchar)', 'EXECUTE')
-                OR has_function_privilege(worker, 'reminder_opt_out(uuid, text, boolean)', 'EXECUTE'))) THEN
+                OR has_function_privilege(worker, 'reminder_opt_out(uuid, text, boolean)', 'EXECUTE')))
+       -- limpezas que apagam contas e estabelecimentos: só o worker (3.5g2b, 3.5h1)
+       OR (to_regprocedure('tenants_purge_closed(timestamptz, integer)') IS NOT NULL
+           AND has_function_privilege(app, 'tenants_purge_closed(timestamptz, integer)', 'EXECUTE'))
+       OR (to_regprocedure('accounts_cleanup(timestamptz, integer)') IS NOT NULL
+           AND (has_function_privilege(app, 'accounts_cleanup(timestamptz, integer)', 'EXECUTE')
+                OR has_function_privilege(app, 'invites_purge(timestamptz, integer)', 'EXECUTE'))) THEN
         RAISE EXCEPTION 'função do papel errado executável';
     END IF;
     -- ADR-019: o usuário das cópias só lê (opcional: SET agendai.check_backup = '<DATABASE_BACKUP_USERNAME>')

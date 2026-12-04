@@ -107,7 +107,7 @@ public class AuthService {
         user.setFailedLogins(0);
         user.setLockCount(0);
         user.setLockedUntil(null);
-        return session(user).withDevice(devices.recognize(user, origin, true));
+        return session(user, origin.userAgent()).withDevice(devices.recognize(user, origin, true));
     }
 
     /**
@@ -127,21 +127,20 @@ public class AuthService {
         if (!encoder.matches(password, user.getPasswordHash())) throw ApiException.badRequest(SIGNUP_PASSWORD);
         signups.complete(user, true);
         audit.recordFor(user.getId(), "account.signup_confirmed", user.getId());
-        return session(user).withDevice(devices.recognize(user, origin, false));
+        return session(user, origin.userAgent()).withDevice(devices.recognize(user, origin, false));
     }
 
     @Transactional(noRollbackFor = ApiException.class)   // a revogação por reuso precisa ser gravada com o 401
     public Session refresh(String rawRefreshToken) {
         RefreshTokens.Issued issued = refreshTokens.rotate(rawRefreshToken);
         User user = reload(issued.userId());
-        return new Session(new AuthResponse(jwt.generate(user), UserView.of(user)), issued.raw());
+        return new Session(new AuthResponse(jwt.generate(user, issued.sessionId()), UserView.of(user)), issued.raw());
     }
 
+    /** Sair (3.5h1): encerra só a sessão deste aparelho — as outras seguem (encerrá-las: lista de sessões). */
     @Transactional
-    public void logout(User current) {
-        User user = reload(current.getId());
-        user.revokeTokens();
-        refreshTokens.revokeAll(user.getId());
+    public void logout(User current, UUID sessionId) {
+        refreshTokens.revoke(current.getId(), sessionId);
     }
 
     /**
@@ -149,7 +148,7 @@ public class AuthService {
      * testaria senhas sem bloqueio nenhum) e, com a conta bloqueada, nem confere; trocou → aviso por e-mail.
      */
     @Transactional(noRollbackFor = ApiException.class)   // a falha contada precisa ser gravada mesmo com o 400
-    public Session changePassword(User current, ChangePasswordRequest req) {
+    public Session changePassword(User current, ChangePasswordRequest req, String userAgent) {
         User user = checkCurrentPassword(current.getId(), req.currentPassword());
         Instant now = clock.instant();
         if (encoder.matches(req.newPassword(), user.getPasswordHash())) {
@@ -164,7 +163,7 @@ public class AuthService {
         accountTokens.consumeAll(user.getId(), AccountToken.Purpose.EMAIL_CHANGE, now);   // e um pedido de troca de e-mail aberto
         notices.passwordChanged(user);
         audit.record("account.password_changed", null, user.getId());
-        return session(user);
+        return session(user, userAgent);   // só este aparelho segue logado, numa sessão nova
     }
 
     /**
@@ -201,8 +200,9 @@ public class AuthService {
         return users.findById(id).orElseThrow(() -> ApiException.unauthorized("Authentication required"));
     }
 
-    private Session session(User user) {
-        return new Session(new AuthResponse(jwt.generate(user), UserView.of(user)), refreshTokens.issue(user.getId()));
+    private Session session(User user, String userAgent) {
+        RefreshTokens.Issued issued = refreshTokens.start(user.getId(), AccountNotices.describe(userAgent));
+        return new Session(new AuthResponse(jwt.generate(user, issued.sessionId()), UserView.of(user)), issued.raw());
     }
 
     private void registerFailure(User user, Instant now) {

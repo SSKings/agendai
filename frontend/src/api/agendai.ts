@@ -13,6 +13,8 @@ export const auth = {
   createBusiness: (businessName: string) => api.post<Tenant>('/api/tenants', { businessName }),
   changePassword: (currentPassword: string, newPassword: string) =>
     api.put<AuthResponse>('/api/me/password', { currentPassword, newPassword }),
+  /** Exclui a conta (3.5g2c), com a senha; a API apaga o cookie da sessão. */
+  deleteAccount: (currentPassword: string) => api.post<void>('/api/me/deletion', { currentPassword }),
   /** Os dados da própria conta (LGPD). */
   exportAccount: () => api.get<AccountExport>('/api/me/export'),
   forgotPassword: (email: string) => api.post<void>('/api/auth/password/forgot', { email }),

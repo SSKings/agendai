@@ -51,6 +51,11 @@ hora que deixam a cadeira vazia.
   qualquer dono desiste, e todos recebem e-mail nos dois casos. Antes, é preciso cancelar os agendamentos por acontecer
   (os clientes são avisados). O link do estabelecimento nunca volta a ser usado por outro. A conta do dono fica. Enquanto o
   encerramento corre, o dono não cria outro estabelecimento (ADR-018).
+- **Excluir a conta** (tela da conta, com a senha): apaga a conta e tira a pessoa de todas as equipes; os agendamentos
+  que ela atendeu ficam com os estabelecimentos (o profissional fica sem conta vinculada) e os convites que ela
+  mandou deixam de valer. Quem é a única dona de um
+  estabelecimento precisa antes torná-lo de outra pessoa ou pedir o encerramento dele (aí pode excluir a conta sem
+  esperar os 30 dias; o estabelecimento segue fora do ar, sem dono, até ser apagado). Um e-mail confirma a exclusão.
 - **Serviços:** nome, duração (múltiplos de 5 min), preço, intervalo de preparo após o atendimento, ativo/inativo.
 - **Profissionais:** quem faz quais serviços; convite por link de uso único (72 h) para entrar na equipe: quem aceita,
   com a própria conta, vira profissional do estabelecimento vinculado àquele profissional. O profissional da equipe vê

@@ -552,6 +552,17 @@
         "required" : [ "id", "name", "registeredName" ],
         "type" : "object"
       },
+      "DeleteAccountRequest" : {
+        "properties" : {
+          "currentPassword" : {
+            "maxLength" : 200,
+            "minLength" : 0,
+            "type" : "string"
+          }
+        },
+        "required" : [ "currentPassword" ],
+        "type" : "object"
+      },
       "ExportedAccount" : {
         "properties" : {
           "createdAt" : {
@@ -1567,6 +1578,27 @@
           }
         },
         "tags" : [ "me-controller" ]
+      }
+    },
+    "/api/me/deletion" : {
+      "post" : {
+        "operationId" : "deleteAccount",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/DeleteAccountRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "account-controller" ]
       }
     },
     "/api/me/email" : {

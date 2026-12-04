@@ -74,6 +74,7 @@ const MESSAGES: Record<string, string> = {
   'Professional is inactive': 'Ative o profissional antes de convidar.',
   'Invalid or expired link': 'Link inválido, já usado ou vencido. Peça outro: em "Esqueci a senha" (redefinir) ou cadastrando-se de novo (confirmar).',
   'Professional has no linked account': 'Esse profissional não tem conta vinculada.',
+  'Account is the only owner of a business': 'Você é o único dono de um estabelecimento: torne outra pessoa da equipe dono ou peça o encerramento dele antes de excluir a conta.',
   'Business is closing': 'O estabelecimento está em encerramento: nada de agendamento novo. Um dono pode desistir na tela "Estabelecimento".',
   'Business has upcoming bookings': 'Há agendamentos por acontecer (confirmados, ou aguardando o código do cliente): cancele os confirmados (os clientes são avisados), espere os pendentes vencerem e peça o encerramento de novo.',
   'Business needs another owner first': 'O estabelecimento precisa de outro dono antes: torne alguém da equipe dono primeiro.',

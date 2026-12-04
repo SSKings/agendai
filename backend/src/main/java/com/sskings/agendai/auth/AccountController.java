@@ -8,6 +8,7 @@ import com.sskings.agendai.security.CurrentUser;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -24,6 +25,16 @@ public class AccountController {
 
     private final EmailChanges changes;
     private final AccountExport export;
+    private final AccountDeletion deletion;
+    private final RefreshCookie cookie;
+
+    /** Exclui a conta (com a senha); a sessão acaba junto (o cookie do refresh é apagado). */
+    @PostMapping("/api/me/deletion")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public ResponseEntity<Void> deleteAccount(@Valid @RequestBody AuthDtos.DeleteAccountRequest req) {
+        deletion.delete(CurrentUser.get(), req.currentPassword());
+        return ResponseEntity.noContent().header(HttpHeaders.SET_COOKIE, cookie.cleared()).build();
+    }
 
     /** Os dados da própria conta (LGPD; 3.5g2a). */
     @GetMapping("/api/me/export")

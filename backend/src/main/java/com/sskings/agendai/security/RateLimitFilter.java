@@ -92,6 +92,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
                 // conferem a senha atual: força bruta com um token roubado
                 || "PUT".equals(method) && path.equals("/api/me/password")
                 || "POST".equals(method) && path.equals("/api/me/email")
+                || "POST".equals(method) && path.equals("/api/me/deletion")
                 || "POST".equals(method) && CLOSURE.matcher(path).matches();
     }
 

@@ -29,6 +29,8 @@ services:
       DATABASE_PASSWORD: ${DATABASE_PASSWORD:?}
       DATABASE_WORKER_USERNAME: ${DATABASE_WORKER_USERNAME:?defina DATABASE_WORKER_USERNAME}
       DATABASE_WORKER_PASSWORD: ${DATABASE_WORKER_PASSWORD:?defina DATABASE_WORKER_PASSWORD}
+      DATABASE_BACKUP_USERNAME: ${DATABASE_BACKUP_USERNAME:?defina DATABASE_BACKUP_USERNAME}
+      DATABASE_BACKUP_PASSWORD: ${DATABASE_BACKUP_PASSWORD:?defina DATABASE_BACKUP_PASSWORD}
     volumes:
       - db-data:/var/lib/postgresql/data
       - ./db-init:/docker-entrypoint-initdb.d:ro
@@ -228,6 +230,43 @@ services:
       start_interval: 2s
       retries: 3
 
+  # Cópias de segurança cifradas do banco (ADR-019; operacao.md): pg_dump a cada BACKUP_EVERY_SECONDS, cifrado com a
+  # chave PÚBLICA do age (a privada fica fora do servidor), no volume "backups". Usuário do banco só de leitura
+  # (db-init/03-backup-role.sh). Copiar o volume para FORA desta máquina é parte da operação: no mesmo disco, a cópia
+  # não sobrevive à perda do disco.
+  backup:
+    logging: *logging
+    build: ./backup
+    image: agendai-backup:local
+    restart: unless-stopped
+    init: true                      # SIGTERM chega ao script (sem init, o sh como PID 1 o ignora e o stop espera 10 s)
+    depends_on:
+      migrate:                      # não copia no meio de uma migração (travas de tabela); o restore usa --no-deps
+        condition: service_completed_successfully
+    environment:
+      PGHOST: db
+      PGDATABASE: ${DATABASE_NAME:-agendai}
+      PGUSER: ${DATABASE_BACKUP_USERNAME:?}
+      PGPASSWORD: ${DATABASE_BACKUP_PASSWORD:?}
+      BACKUP_AGE_RECIPIENT: ${BACKUP_AGE_RECIPIENT:?defina BACKUP_AGE_RECIPIENT (chave pública do age)}
+      BACKUP_EVERY_SECONDS: ${BACKUP_EVERY_SECONDS:-21600}
+      BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-14}
+    volumes:
+      - backups:/backups
+    networks: [data]
+    mem_limit: ${BACKUP_MEM_LIMIT:-256m}
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/backup.sh", "health"]
+      interval: 60s
+      timeout: 10s
+      start_period: 120s
+      start_interval: 5s
+      retries: 3
+
   web:
     logging: *logging
     build: ../frontend
@@ -256,4 +295,5 @@ networks:
 
 volumes:
   db-data: {}
+  backups: {}
   rabbitmq-data: {}

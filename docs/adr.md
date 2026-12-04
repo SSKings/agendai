@@ -381,3 +381,26 @@ uma trava compartilhada a mais por transação (barata; entra na medição quand
 (V24: o gatilho "pelo menos um dono" deixa passar a SAÍDA do único dono de um estabelecimento em encerramento;
 rebaixá-lo continua barrado). Ele fica sem dono — os profissionais seguem na equipe, sem poder desistir —, fora do ar,
 até a purga: o pedido de quem saiu é cumprido. É a única exceção ao ADR-017.
+
+## ADR-019 — Cópias de segurança: pg_dump cifrado com chave pública, restauração testada no CI
+
+**Contexto:** antes da nuvem (fase 5) o Agendaí pode rodar no compose de produção numa máquina só. Sem cópia, a perda do
+disco ou um `DROP` errado apaga todos os estabelecimentos; e uma cópia em claro é um vazamento esperando acontecer
+(dados pessoais de clientes, hashes de senha).
+**Decisão:** um serviço `backup` no compose de produção faz `pg_dump` (formato próprio, comprimido) a cada 6 h,
+cifra com o **age** usando só a **chave pública** (a privada é gerada e guardada fora do servidor e, na
+restauração, entra só pela entrada padrão) e grava no volume
+`backups`, renomeando o arquivo só no fim; guarda 14 dias e só apaga as antigas depois de uma cópia nova dar certo. O
+usuário do banco dele só lê (`pg_read_all_data` + `BYPASSRLS`, sem escrita nem superusuário; `db-init/03-backup-role.sh`)
+e fica na rede interna. O healthcheck do serviço falha se a cópia mais nova passar de 2 intervalos. Todo PR, no job de
+produção, faz uma cópia com dados, confere que está cifrada e que não abre sem a chave, restaura num banco vazio e
+compara com o original (linhas, políticas do RLS, funções, gatilhos, restrições, índices, permissões) e segue o
+roteiro de operacao.md até o fim (troca de bancos, db-init, a pilha sobe, E2E). A cópia espera o `migrate` terminar
+(não disputa travas com uma migração).
+**Alternativas:** arquivamento contínuo do WAL (PITR, perda de minutos em vez de horas) — mais peças (cópia base,
+`archive_command`, cifra por segmento, roteiro de reprodução) para um volume de dados ainda pequeno; fica para a nuvem,
+onde o banco gerenciado já o oferece. GPG em vez de age — mais configuração (chaveiro) para o mesmo resultado.
+**Consequência:** perde-se até 6 h de dados no pior caso (`BACKUP_EVERY_SECONDS` reduz). O servidor invadido não lê
+as cópias antigas; mas pode apagá-las: **copiar o volume para fora da máquina** (outro disco, outro provedor) é parte
+da operação (operacao.md) e ainda não é automática. Perder a chave privada é perder as cópias: ela fica em dois
+lugares.

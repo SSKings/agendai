@@ -55,5 +55,19 @@ BEGIN
                 OR has_function_privilege(worker, 'reminder_opt_out(uuid, text, boolean)', 'EXECUTE'))) THEN
         RAISE EXCEPTION 'função do papel errado executável';
     END IF;
+    -- ADR-019: o usuário das cópias só lê (opcional: SET agendai.check_backup = '<DATABASE_BACKUP_USERNAME>')
+    IF coalesce(current_setting('agendai.check_backup', true), '') <> '' THEN
+        IF EXISTS (SELECT 1 FROM pg_roles r WHERE r.rolname = current_setting('agendai.check_backup')
+                    AND (r.rolsuper OR r.rolcreaterole OR r.rolcreatedb OR r.rolreplication
+                         OR pg_has_role(r.rolname, 'agendai_role_api', 'MEMBER')
+                         OR pg_has_role(r.rolname, 'agendai_role_worker', 'MEMBER')
+                         OR pg_has_role(r.rolname, 'pg_write_all_data', 'MEMBER'))) THEN
+            RAISE EXCEPTION 'o usuário das cópias de segurança tem privilégio a mais';
+        END IF;
+        SELECT string_agg(c.relname, ', ') INTO bad FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+         WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p')
+           AND has_table_privilege(current_setting('agendai.check_backup'), c.oid, 'INSERT,UPDATE,DELETE,TRUNCATE');
+        IF bad IS NOT NULL THEN RAISE EXCEPTION 'o usuário das cópias escreve em: %', bad; END IF;
+    END IF;
     RAISE NOTICE 'papéis do banco conferidos: API=%, worker=%', app, worker;
 END $$;

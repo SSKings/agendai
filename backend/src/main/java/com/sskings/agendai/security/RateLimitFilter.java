@@ -71,6 +71,8 @@ public class RateLimitFilter extends OncePerRequestFilter {
         return new RateLimitFilter(EXPORT_PREFIX, RateLimitFilter::export, perMinute, 0, redis, clock);
     }
 
+    private static final java.util.regex.Pattern CLOSURE = java.util.regex.Pattern.compile("/api/tenants/[^/]+/closure");
+
     private static final java.util.regex.Pattern EXPORTS =
             java.util.regex.Pattern.compile("/api/me/export|/api/tenants/[^/]+/export|/api/tenants/[^/]+/customers/[^/]+/export");
 
@@ -89,7 +91,8 @@ public class RateLimitFilter extends OncePerRequestFilter {
         return "POST".equals(method) && path.startsWith("/api/auth/") && !path.equals("/api/auth/logout")
                 // conferem a senha atual: força bruta com um token roubado
                 || "PUT".equals(method) && path.equals("/api/me/password")
-                || "POST".equals(method) && path.equals("/api/me/email");
+                || "POST".equals(method) && path.equals("/api/me/email")
+                || "POST".equals(method) && CLOSURE.matcher(path).matches();
     }
 
     static boolean publicPage(String method, String path) {

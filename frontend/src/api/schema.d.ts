@@ -468,6 +468,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/tenants/{id}/closure": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["requestClosure"];
+        delete: operations["cancelClosure"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/tenants/{id}/export": {
         parameters: {
             query?: never;
@@ -935,6 +951,13 @@ export interface components {
             name: string;
             phone: string;
         };
+        CloseBusinessRequest: {
+            currentPassword: string;
+        };
+        ClosingView: {
+            /** Format: date-time */
+            closingAt: string;
+        };
         ConfirmEmailChangeRequest: {
             token: string;
         };
@@ -1184,6 +1207,8 @@ export interface components {
             status: "PENDING" | "CONFIRMED" | "COMPLETED" | "NO_SHOW" | "CANCELLED" | "EXPIRED";
         };
         TenantView: {
+            /** Format: date-time */
+            closingAt?: string | null;
             /** Format: uuid */
             id: string;
             name: string;
@@ -1930,6 +1955,52 @@ export interface operations {
                 content: {
                     "*/*": components["schemas"]["AuditEntryView"][];
                 };
+            };
+        };
+    };
+    requestClosure: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CloseBusinessRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ClosingView"];
+                };
+            };
+        };
+    };
+    cancelClosure: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

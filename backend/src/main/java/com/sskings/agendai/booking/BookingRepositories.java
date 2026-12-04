@@ -85,6 +85,16 @@ interface BookingRepository extends JpaRepository<Booking, UUID> {
     @org.springframework.data.jpa.repository.QueryHints(@jakarta.persistence.QueryHint(name = org.hibernate.jpa.HibernateHints.HINT_READ_ONLY, value = "true"))
     List<Booking> allOf(@Param("tenant") UUID tenantId, Limit limit);
 
+    /**
+     * Encerrar o estabelecimento (3.5g2b): ainda há atendimento por acontecer? Confirmado que não começou, ou pendente
+     * ainda dentro do prazo do código (o vencido o job expira; o dono nem o vê na agenda). Índice (tenant_id, starts_at).
+     */
+    @Query("""
+            select count(b) > 0 from Booking b where b.tenantId = :tenant and b.startsAt > :now
+               and (b.status = com.sskings.agendai.booking.BookingStatus.CONFIRMED
+                    or b.status = com.sskings.agendai.booking.BookingStatus.PENDING and b.pendingUntil > :now)""")
+    boolean anyUpcoming(@Param("tenant") UUID tenantId, @Param("now") Instant now);
+
     /** Ainda por acontecer e ocupando o horário: o cliente não pode ser apagado com isso marcado. */
     boolean existsByTenantIdAndCustomerIdAndStatusInAndStartsAtAfter(UUID tenantId, UUID customerId,
                                                                      Collection<BookingStatus> statuses, Instant after);

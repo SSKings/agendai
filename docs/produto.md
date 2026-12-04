@@ -46,6 +46,11 @@ hora que deixam a cadeira vazia.
 - **Exportar tudo** (dono, tela do estabelecimento): um JSON com o cadastro, a política, os serviços, a equipe com o
   expediente, os clientes e os agendamentos (até 20.000 de cada, os mais recentes). Na tela da conta, qualquer pessoa
   exporta os dados da própria conta.
+- **Encerrar o estabelecimento** (dono, com a senha): a página de agendamento sai do ar na hora e o painel para de
+  aceitar agendamento novo; depois de 30 dias tudo é apagado (equipe, serviços, agenda, clientes, agendamentos). Até lá,
+  qualquer dono desiste, e todos recebem e-mail nos dois casos. Antes, é preciso cancelar os agendamentos por acontecer
+  (os clientes são avisados). O link do estabelecimento nunca volta a ser usado por outro. A conta do dono fica. Enquanto o
+  encerramento corre, o dono não cria outro estabelecimento (ADR-018).
 - **Serviços:** nome, duração (múltiplos de 5 min), preço, intervalo de preparo após o atendimento, ativo/inativo.
 - **Profissionais:** quem faz quais serviços; convite por link de uso único (72 h) para entrar na equipe: quem aceita,
   com a própria conta, vira profissional do estabelecimento vinculado àquele profissional. O profissional da equipe vê

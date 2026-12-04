@@ -50,6 +50,10 @@ public class Tenant {
     @Column(length = 200)
     private String address;
 
+    /** Encerramento pedido (3.5g2b): quando o estabelecimento será apagado; nulo = aberto. */
+    @Column(name = "closing_at")
+    private Instant closingAt;
+
     public Tenant(String name, String slug, String timeZone, Instant createdAt) {
         this.id = UUID.randomUUID();
         this.name = name;
@@ -64,6 +68,10 @@ public class Tenant {
         this.timeZone = timeZone;
         this.contactPhone = contactPhone;
         this.address = address;
+    }
+
+    void closeAt(Instant when) {
+        this.closingAt = when;
     }
 
     void changePolicy(int minNoticeMinutes, int cancelUntilHours, int bookingWindowDays) {

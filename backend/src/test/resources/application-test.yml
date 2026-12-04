@@ -31,6 +31,8 @@ agendai:
     every: PT1H                  # os testes chamam o job direto
   audit:
     every: PT1H                  # idem (retenção da auditoria)
+  closing:
+    every: PT1H                  # idem (encerramento)
   jwt:
     secret: test-secret-only-for-tests-0123456789-abcdefghijklmnopqrstuvwxyz
   refresh:

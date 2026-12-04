@@ -68,6 +68,30 @@ class AccountNotices {
                 PublicLinks.app(publicUrl, PasswordReset.FORGOT_PAGE))));
     }
 
+    static final String CLOSING = "Encerramento do seu estabelecimento no Agendaí";
+    static final String CLOSING_CANCELLED = "Encerramento cancelado no Agendaí";
+
+    /** A todos os donos: o encerramento foi pedido (por qualquer um deles); até a data, dá para desistir. */
+    void closing(User owner, String business, Instant when) {
+        mail.sendAfterCommit(new AccountMail.Message(owner.getEmail(), CLOSING, """
+                Foi pedido o encerramento de "%s" no Agendaí. A página de agendamento já saiu do ar e nada de \
+                agendamento novo entra.
+
+                Em %s (horário de Brasília) o estabelecimento será apagado de vez: equipe, serviços, agenda, clientes \
+                e agendamentos. Até lá, qualquer dono pode desistir e exportar os dados na tela "Estabelecimento" do \
+                painel: %s
+
+                Não foi você nem outro dono? Desista do encerramento e troque a sua senha.
+                """.formatted(business, WHEN.format(when.atZone(BRASILIA)), PublicLinks.app(publicUrl, "/"))));
+    }
+
+    /** A todos os donos: alguém desistiu do encerramento. */
+    void closingCancelled(User owner, String business) {
+        mail.sendAfterCommit(new AccountMail.Message(owner.getEmail(), CLOSING_CANCELLED, """
+                O encerramento de "%s" no Agendaí foi cancelado por um dos donos. A página de agendamento voltou ao ar.
+                """.formatted(business)));
+    }
+
     /** Navegador e sistema por uma lista fechada: o User-Agent é texto do cliente e nunca vai cru para o e-mail. */
     static String describe(String userAgent) {
         String ua = userAgent == null ? "" : userAgent;

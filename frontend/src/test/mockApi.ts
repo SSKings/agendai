@@ -43,8 +43,8 @@ export const USER = { id: 'u1', name: 'Ana Souza', email: 'ana@teste.com' }
 export const ME: Me = {
   ...USER,
   tenants: [
-    { id: 't1', name: 'Barbearia da Ana', slug: 'barbearia-da-ana', timeZone: 'America/Sao_Paulo', role: 'OWNER' },
-    { id: 't2', name: 'Studio Bela', slug: 'studio-bela', timeZone: 'America/Sao_Paulo', role: 'PROFESSIONAL' },
+    { id: 't1', name: 'Barbearia da Ana', slug: 'barbearia-da-ana', timeZone: 'America/Sao_Paulo', role: 'OWNER', closingAt: null },
+    { id: 't2', name: 'Studio Bela', slug: 'studio-bela', timeZone: 'America/Sao_Paulo', role: 'PROFESSIONAL', closingAt: null },
   ],
 }
 export const session = (token: string): AuthResponse => ({ accessToken: token, user: USER })

@@ -352,3 +352,26 @@ estabelecimento não esbarra nele.
 **Consequência:** a "uma conta, um estabelecimento próprio" vale para criar (`POST /api/tenants`), não para receber a
 propriedade: uma conta pode ser dona de mais de um. Um dono que perca o acesso à conta é resolvido pelo outro dono ou
 pelo suporte — o sistema nunca fica com um estabelecimento sem ninguém que o administre.
+
+## Emenda ao ADR-015 (3.5g2b) — links de estabelecimento apagado
+
+Ao apagar um estabelecimento encerrado (depois da carência), o link atual e os antigos vão para `retired_slugs` (só o
+link e a data, nada que identifique o estabelecimento) e `slug_taken` os considera ocupados para sempre: os e-mails já
+mandados aos clientes nunca levam à página de outro negócio. O custo é um link a menos por estabelecimento apagado.
+
+## ADR-018 — Encerrar o estabelecimento: carência, trava compartilhada e apagar em cascata
+
+**Contexto:** o dono precisa poder encerrar o negócio e ter os dados apagados (LGPD), mas um clique errado (ou uma
+sessão roubada) não pode destruir tudo na hora, e um agendamento feito no mesmo instante não pode ficar órfão.
+**Decisão (3.5g2b):** o pedido (com a senha de quem pede, conferida antes da trava) só marca `tenants.closing_at` =
+agora + 30 dias; até lá qualquer dono desiste, e todos recebem e-mail nos dois casos. Recusa (409) se houver
+agendamento confirmado por acontecer ou pendente dentro do prazo do código. Criar agendamento pega a trava do
+estabelecimento em modo **compartilhado** (`DbSession.shareTenant`) e confere `closing_at`; pedir o encerramento e a
+purga pegam a mesma trava em modo **exclusivo**: agendamentos simultâneos não se bloqueiam entre si, e nenhum entra
+depois de o encerramento ter sido pedido. A purga é do worker (`ClosedTenantsPurge`, `ClusterLock`, lotes pequenos),
+por uma função `SECURITY DEFINER` que reconfere sob a trava (desistir no último instante ganha), apaga em cascata —
+inclusive o log de auditoria do estabelecimento, que é dado dele — e deixa uma linha `tenant.purged` sem
+estabelecimento, com o id apagado como alvo e quem pediu o encerramento como ator.
+**Consequência:** o dono fica até 30 dias com o estabelecimento "em encerramento" (sem página e sem agendamento novo, mas
+exportando os dados) e, por ainda ter um estabelecimento próprio, não cria outro nesse tempo. Criar agendamento ganha
+uma trava compartilhada a mais por transação (barata; entra na medição quando o teste de carga k6 existir).

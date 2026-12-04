@@ -80,6 +80,16 @@ public class DbSession {
                 .setParameter("id", tenantId.toString()).getSingleResult();
     }
 
+    /**
+     * A mesma trava de {@link #lockTenant}, compartilhada: várias escritas que só precisam que o estabelecimento não
+     * mude de estado (agendar) correm juntas, mas esperam quem tem a exclusiva (encerrar, 3.5g2b) — e vice-versa.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void shareTenant(UUID tenantId) {
+        em.createNativeQuery("SELECT pg_advisory_xact_lock_shared(hashtextextended(:id, 0))")
+                .setParameter("id", tenantId.toString()).getSingleResult();
+    }
+
     private void set(String name, UUID value) {
         em.createNativeQuery("SELECT set_config(:name, :value, true)")
                 .setParameter("name", name).setParameter("value", value.toString()).getSingleResult();

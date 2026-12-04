@@ -58,6 +58,11 @@ public final class AuthDtos {
     /** Trocar o nome da conta (as mesmas regras do cadastro). */
     public record ChangeNameRequest(@NotBlank @Size(max = 100) @PlainText @NoLinks String name) {}
 
+    /** Encerrar o estabelecimento (3.5g2b): a senha de quem pede, como nas outras ações sem volta fácil. */
+    public record CloseBusinessRequest(@NotBlank @Size(max = 200) String currentPassword) {}
+
+    public record ClosingView(java.time.Instant closingAt) {}
+
     /** Pedir a troca do e-mail: o endereço novo (regras do cadastro) e a senha atual. */
     public record ChangeEmailRequest(
             @NotBlank @Email @Size(max = 150) @Pattern(regexp = "^[\\x21-\\x7E]+$", message = "must use only ASCII characters") String newEmail,

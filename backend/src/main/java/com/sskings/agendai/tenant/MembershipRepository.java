@@ -22,7 +22,7 @@ public interface MembershipRepository extends JpaRepository<Membership, Membersh
 
     /** "Meus estabelecimentos" numa consulta só (o RLS já restringe às participações do usuário). */
     @Query("""
-            select new com.sskings.agendai.tenant.TenantService$TenantView(t.id, t.name, t.slug, t.timeZone, m.role)
+            select new com.sskings.agendai.tenant.TenantService$TenantView(t.id, t.name, t.slug, t.timeZone, m.role, t.closingAt)
             from Membership m join Tenant t on t.id = m.id.tenantId
             where m.id.userId = :user order by m.joinedAt""")
     List<TenantService.TenantView> viewsOf(@Param("user") UUID userId);

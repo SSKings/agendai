@@ -37,12 +37,13 @@ class WorkerDatabaseRoleTest extends IntegrationTest {
             Map.entry("reminder_link", "worker"), Map.entry("reminder_opt_out", "api"),
             Map.entry("reminder_address_hash", "nenhum"),
             Map.entry("app_role", "api"), Map.entry("audit_write", "api"), Map.entry("audit_recent", "api"),
-            Map.entry("audit_purge", "worker"), Map.entry("memberships_keep_owner", "nenhum"));   // só dentro das funções acima (que rodam como o dono)
+            Map.entry("audit_purge", "worker"), Map.entry("memberships_keep_owner", "nenhum"),
+            Map.entry("tenants_purge_closed", "worker"));   // só dentro das funções acima (que rodam como o dono)
 
     /** Tabelas fora da regra "a API faz DML, o worker nada". */
     static final Map<String, String> WORKER_TABLES = Map.of("processed_events", "INSERT");
     static final List<String> OWNER_ONLY = List.of("flyway_schema_history", "processed_events", "reminders_sent", "reminder_links",
-            "reminder_opt_outs", "audit_log");
+            "reminder_opt_outs", "audit_log", "retired_slugs");
     static final List<String> PRIVILEGES = List.of("SELECT", "INSERT", "UPDATE", "DELETE", "TRUNCATE", "REFERENCES", "TRIGGER");
 
     Connection as(String user, String password) throws SQLException {

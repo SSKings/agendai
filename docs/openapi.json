@@ -405,6 +405,27 @@
         "required" : [ "email", "name", "phone" ],
         "type" : "object"
       },
+      "CloseBusinessRequest" : {
+        "properties" : {
+          "currentPassword" : {
+            "maxLength" : 200,
+            "minLength" : 0,
+            "type" : "string"
+          }
+        },
+        "required" : [ "currentPassword" ],
+        "type" : "object"
+      },
+      "ClosingView" : {
+        "properties" : {
+          "closingAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          }
+        },
+        "required" : [ "closingAt" ],
+        "type" : "object"
+      },
       "ConfirmEmailChangeRequest" : {
         "properties" : {
           "token" : {
@@ -1145,6 +1166,10 @@
       },
       "TenantView" : {
         "properties" : {
+          "closingAt" : {
+            "format" : "date-time",
+            "type" : [ "string", "null" ]
+          },
           "id" : {
             "format" : "uuid",
             "type" : "string"
@@ -2152,6 +2177,61 @@
           }
         },
         "tags" : [ "tenant-controller" ]
+      }
+    },
+    "/api/tenants/{id}/closure" : {
+      "delete" : {
+        "operationId" : "cancelClosure",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "business-closure-controller" ]
+      },
+      "post" : {
+        "operationId" : "requestClosure",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CloseBusinessRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ClosingView"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "business-closure-controller" ]
       }
     },
     "/api/tenants/{id}/export" : {

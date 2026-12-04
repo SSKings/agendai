@@ -367,3 +367,45 @@ describe('conta: nome e e-mail', () => {
     expect(await screen.findByText(/Link incompleto/)).toBeInTheDocument()
   })
 })
+
+describe('cadastro só de profissional (3.5g3)', () => {
+  it('vindo de um convite: sem o nome do negócio; a confirmação segue para o convite', async () => {
+    sessionStorage.setItem('agendai.invite', 'c'.repeat(43))
+    const m = mockApi({ 'POST /api/auth/refresh': NO_SESSION, 'POST /api/auth/register': [202] })
+    const { unmount } = renderApp('/cadastro')
+    expect(await screen.findByRole('heading', { name: 'Crie sua conta' })).toBeInTheDocument()
+    expect(screen.queryByLabelText('Nome do negócio')).toBeNull()
+    await userEvent.type(screen.getByLabelText('Seu nome'), 'Duda Reis')
+    await userEvent.type(screen.getByLabelText('E-mail'), 'duda@teste.com')
+    await userEvent.type(screen.getByLabelText('Senha'), 'Cadeira-Azul-77')
+    await userEvent.click(screen.getByRole('button', { name: 'Criar conta' }))
+    expect(await screen.findByText(/abra de novo o link do convite/)).toBeInTheDocument()
+    expect(m.last('POST', '/api/auth/register')!.body).toEqual({ name: 'Duda Reis', email: 'duda@teste.com', password: 'Cadeira-Azul-77' })
+    unmount()
+    mockApi({
+      'POST /api/auth/refresh': NO_SESSION,
+      'POST /api/auth/email/confirm': session('tok'),
+      'GET /api/me': { ...ME, tenants: [] },
+    })
+    renderApp(`/confirmar-email#${'t'.repeat(43)}`)
+    await userEvent.type(await screen.findByLabelText('Senha'), 'Cadeira-Azul-77')
+    await userEvent.click(screen.getByRole('button', { name: 'Confirmar e entrar' }))
+    expect(await screen.findByRole('button', { name: 'Aceitar convite' })).toBeInTheDocument()
+  })
+
+  it('convite guardado, mas a pessoa quer cadastrar o próprio negócio: volta ao cadastro completo', async () => {
+    sessionStorage.setItem('agendai.invite', 'c'.repeat(43))
+    mockApi({ 'POST /api/auth/refresh': NO_SESSION })
+    renderApp('/cadastro')
+    await userEvent.click(await screen.findByRole('button', { name: 'Quero cadastrar meu negócio' }))
+    expect(screen.getByRole('heading', { name: 'Cadastre seu negócio' })).toBeInTheDocument()
+    expect(screen.getByLabelText('Nome do negócio')).toBeInTheDocument()
+    expect(sessionStorage.getItem('agendai.invite')).toBeNull()
+  })
+
+  it('sem estabelecimento, o início lembra do link do convite', async () => {
+    mockApi({ 'POST /api/auth/refresh': session('tok'), 'GET /api/me': { ...ME, tenants: [] } })
+    renderApp('/')
+    expect(await screen.findByText(/Abra o link do convite que você recebeu/)).toBeInTheDocument()
+  })
+})

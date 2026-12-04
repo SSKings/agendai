@@ -87,6 +87,23 @@ class InviteIntegrationTest extends IntegrationTest {
     }
 
     @Test
+    @DisplayName("Conta criada só para o convite (3.5g3, sem estabelecimento próprio): aceita e passa a ter só a equipe, como profissional")
+    void professionalOnlyAccount() throws Exception {
+        Shop s = shop();
+        String email = email();
+        assertThat(call(post("/api/auth/register"), null, Map.of("name", "Duda Reis", "email", email, "password", PASSWORD))
+                .getStatus()).isEqualTo(202);
+        MockHttpServletResponse confirmed = confirm(confirmationToken(email), PASSWORD);
+        String token = body(confirmed).get("accessToken").asString();
+        Session duda = new Session(token, refreshCookie(confirmed), body(confirmed).get("user").get("id").asString(), email, null);
+        assertThat(accept(duda, invite(s, s.joao())).getStatus()).isEqualTo(200);
+        JsonNode tenants = body(call(get("/api/me"), token, null)).get("tenants");
+        assertThat(tenants).hasSize(1);
+        assertThat(tenants.get(0).get("id").asString()).isEqualTo(s.owner().tenantId());
+        assertThat(tenants.get(0).get("role").asString()).isEqualTo("PROFESSIONAL");
+    }
+
+    @Test
     @DisplayName("Convite: código de 256 bits que vale 72 h; quem aceita entra como profissional, vinculado, e o código não serve de novo")
     void acceptFlow() throws Exception {
         Shop s = shop();

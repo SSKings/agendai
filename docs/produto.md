@@ -18,7 +18,8 @@ hora que deixam a cadeira vazia.
 
 ### Conta da equipe
 
-- Cadastro do dono (com o estabelecimento), entrar, sair, trocar a senha.
+- Cadastro do dono (com o estabelecimento) ou só de profissional (vindo de um convite, sem estabelecimento), entrar,
+  sair, trocar a senha.
 - **Confirmação de e-mail (3.5b):** o cadastro sempre responde "enviamos um e-mail" — também quando o e-mail já tem
   conta (aí o dono recebe um aviso, e nada muda na conta dele). A conta só vale depois de a pessoa abrir o link (24 h)
   e entrar com a senha que escolheu; é na confirmação que o estabelecimento é criado. Antes disso, não entra, não tem
@@ -65,9 +66,9 @@ hora que deixam a cadeira vazia.
   profissional da equipe; para passar o negócio adiante, torna o outro dono e depois sai ou deixa de ser dono
   (continua como profissional). O estabelecimento sempre tem pelo menos um dono (o último não sai nem deixa de ser
   dono), e um dono não tira nem rebaixa o outro. Limitação: a lista da equipe só marca como dono quem está vinculado
-  a um profissional (um dono sem agenda própria não aparece nela). Limitação atual:
-  quem não tem conta cria uma pelo cadastro, que também cria um estabelecimento próprio (cadastro só de profissional
-  fica para depois).
+  a um profissional (um dono sem agenda própria não aparece nela). Quem não tem conta cria uma pelo
+  cadastro a partir do convite **sem cadastrar negócio** (3.5g3): a conta nasce só para a equipe, e depois de confirmar
+  o e-mail a tela segue para o convite se estiver na mesma aba; senão, é abrir de novo o link do convite. Se um dia quiser o próprio estabelecimento, cria no início.
 - Limites por estabelecimento: até 100 serviços e 50 profissionais (cobre com folga o público-alvo; evita listas sem
   limite).
 - **Expediente:** horários por dia da semana e por profissional (mais de uma faixa no dia = pausa, ex.: almoço; até

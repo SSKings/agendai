@@ -23,7 +23,8 @@ public final class AuthDtos {
             @NotBlank @Size(max = 100) @PlainText @NoLinks String name,
             @NotBlank @Email @Size(max = 150) @Pattern(regexp = "^[\\x21-\\x7E]+$", message = "must use only ASCII characters") String email,
             @NotBlank @Pattern(regexp = PASSWORD_POLICY, message = "must have 8 to 72 characters, with letters and numbers") String password,
-            @NotBlank @Size(max = 100) @PlainText @NoLinks String businessName) {
+            // opcional (3.5g3): quem chega por um convite entra na equipe sem criar estabelecimento; em branco = sem
+            @io.swagger.v3.oas.annotations.media.Schema(nullable = true) @Size(max = 100) @PlainText @NoLinks String businessName) {
         public RegisterRequest {
             email = normalizeEmail(email);
         }

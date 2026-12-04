@@ -27,7 +27,10 @@ export function HomePage() {
   )
 }
 
-/** Conta sem estabelecimento (confirmada pelo "esqueci a senha", que descarta o negócio pendente): cria o seu. */
+/**
+ * Conta sem estabelecimento (criada para um convite, 3.5g3, ou confirmada pelo "esqueci a senha", que descarta o negócio
+ * pendente): cria o seu — ou abre o link do convite que recebeu.
+ */
 function CreateBusiness() {
   const { reload } = useAuth()
   const [name, setName] = useState('')
@@ -38,6 +41,7 @@ function CreateBusiness() {
   return (
     <form className="mt-4 max-w-md space-y-4 rounded-2xl bg-white p-6 shadow-sm ring-1 ring-slate-200" onSubmit={onSubmit}>
       <h2 className="font-semibold text-slate-900">Crie o seu estabelecimento</h2>
+      <p className="text-sm text-slate-600">Vai trabalhar na equipe de outro negócio? Abra o link do convite que você recebeu.</p>
       <Field label="Nome do negócio" autoComplete="organization" required maxLength={100} value={name} onChange={(e) => setName(e.target.value)} />
       {error && <Alert>{error}</Alert>}
       <Submit busy={busy}>Criar</Submit>

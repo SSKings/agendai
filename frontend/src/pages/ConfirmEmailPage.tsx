@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
+import { pendingInvite } from '../lib/pendingInvite'
 import { Alert, Field, Submit } from '../components/fields'
 import { useSubmit } from '../components/useSubmit'
 import { AuthCard } from './AuthCard'
@@ -18,7 +19,7 @@ export function ConfirmEmailPage() {
   const [password, setPassword] = useState('')
   const { busy, error, onSubmit } = useSubmit(async () => {
     await confirmEmail(token, password)
-    navigate('/', { replace: true })
+    navigate(pendingInvite() ? '/convite' : '/', { replace: true })   // veio de um convite nesta aba: segue para ele
   }, 'Não foi possível confirmar o cadastro.')
 
   useEffect(() => {

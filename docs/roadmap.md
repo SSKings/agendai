@@ -113,7 +113,7 @@ espera as credenciais da API oficial. Em PRs pequenos, nesta ordem:
   **3.5g2a** exportar os dados da conta e do estabelecimento; **3.5g2b** encerrar o estabelecimento (carência de 30
   dias, página fora do ar, apagado por job); **3.5g2c** excluir a conta (com a senha; única dona só depois de passar a propriedade ou pedir o
   encerramento);
-  **3.5g3** cadastro só de profissional (convite sem criar estabelecimento).
+  **3.5g3** cadastro só de profissional (convite sem criar estabelecimento) — em PR.
 - **3.5h** Sessões por aparelho com revogação seletiva; TOTP opcional com códigos de recuperação; limpeza de refresh
   tokens, tokens de conta, convites e bloqueios antigos; teste de que o log não leva dado pessoal.
 - **3.5i** Termos de uso e política de privacidade, aceite versionado no cadastro, papel de operador do Agendaí, canal

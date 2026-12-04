@@ -1036,7 +1036,7 @@
             "maxLength" : 100,
             "minLength" : 0,
             "pattern" : "^[^\\p{Cc}\\p{Cf}\\u2028\\u2029]*$",
-            "type" : "string"
+            "type" : [ "string", "null" ]
           },
           "email" : {
             "format" : "email",
@@ -1057,7 +1057,7 @@
             "type" : "string"
           }
         },
-        "required" : [ "businessName", "email", "name", "password" ],
+        "required" : [ "email", "name", "password" ],
         "type" : "object"
       },
       "ReminderPreferenceView" : {

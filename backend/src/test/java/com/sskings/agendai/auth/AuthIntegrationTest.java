@@ -162,11 +162,45 @@ class AuthIntegrationTest extends IntegrationTest {
             assertThat(r.getStatus()).as("link no " + field).isEqualTo(400);
             assertThat(body(r).get("errors").get(0).asString()).isEqualTo(field + ": must not contain links or email addresses");
         }
-        Map<String, Object> noBusiness = registerBody(email(), PASSWORD);
-        noBusiness.put("businessName", " ");
-        MockHttpServletResponse blank = call(post("/api/auth/register"), null, noBusiness);
-        assertError(blank, 400, "Validation failed");
-        assertThat(body(blank).get("errors").get(0).asString()).startsWith("businessName: ");
+        Map<String, Object> tooLong = registerBody(email(), PASSWORD);
+        tooLong.put("businessName", "x".repeat(101));
+        MockHttpServletResponse longer = call(post("/api/auth/register"), null, tooLong);
+        assertError(longer, 400, "Validation failed");
+        assertThat(body(longer).get("errors").get(0).asString()).startsWith("businessName: ");
+    }
+
+    @Test
+    @DisplayName("Cadastro só de profissional (3.5g3): sem nome do negócio (ausente ou em branco), a confirmação ativa a conta sem estabelecimento; o convite a põe na equipe")
+    void registerWithoutBusiness() throws Exception {
+        for (String business : new String[]{null, "   "}) {
+            String email = email();
+            Map<String, Object> req = registerBody(email, PASSWORD);
+            if (business == null) req.remove("businessName"); else req.put("businessName", business);
+            assertThat(call(post("/api/auth/register"), null, req).getStatus()).isEqualTo(202);
+            String text = mailBox.awaitTextTo(email, "Confirme seu cadastro");
+            assertThat(text).contains("ativar a conta no Agendaí.").doesNotContain("criar o seu estabelecimento");
+            assertThat(ownerCount("SELECT count(*) FROM users WHERE email = ? AND pending_business_name IS NULL", email)).isEqualTo(1);
+            MockHttpServletResponse ok = confirm(confirmationToken(email), PASSWORD);
+            assertThat(ok.getStatus()).as(ok.getContentAsString()).isEqualTo(200);
+            String token = body(ok).get("accessToken").asString();
+            assertThat(body(call(get("/api/me"), token, null)).get("tenants")).as("nenhum estabelecimento").isEmpty();
+        }
+        // recadastro antes de confirmar sem o negócio: o pendente (que outra pessoa pode ter digitado) some
+        String again = email();
+        call(post("/api/auth/register"), null, registerBody(again, PASSWORD));
+        confirmationToken(again);
+        Map<String, Object> without = registerBody(again, PASSWORD);
+        without.remove("businessName");
+        call(post("/api/auth/register"), null, without);
+        mailBox.awaitCountTo(again, "Confirme seu cadastro", 2);
+        assertThat(ownerCount("SELECT count(*) FROM users WHERE email = ? AND pending_business_name IS NULL", again))
+                .as("registerAgainWithoutBusiness").isEqualTo(1);
+        MockHttpServletResponse confirmed = confirm(confirmationToken(again), PASSWORD);
+        assertThat(body(call(get("/api/me"), body(confirmed).get("accessToken").asString(), null)).get("tenants")).isEmpty();
+        // com o nome, o e-mail fala do estabelecimento (o caso de sempre)
+        String owner = email();
+        call(post("/api/auth/register"), null, registerBody(owner, PASSWORD));
+        assertThat(mailBox.awaitTextTo(owner, "Confirme seu cadastro")).contains("e criar o seu estabelecimento");
     }
 
     @Test

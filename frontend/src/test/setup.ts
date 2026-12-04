@@ -11,4 +11,5 @@ afterEach(() => {
   setAccessToken(null)
   vi.unstubAllGlobals()
   localStorage.clear()
+  sessionStorage.clear()   // o convite guardado na aba não vaza para o teste seguinte
 })

@@ -72,7 +72,8 @@ public class Signups {
     /** Sem transação: nada do banco no tempo da resposta, nenhuma conexão presa durante o Redis. */
     public void register(RegisterRequest req, String ip) {
         String name = Texts.clean(req.name());
-        String business = Texts.clean(req.businessName());
+        String typed = Texts.clean(req.businessName());
+        String business = typed == null || typed.isEmpty() ? null : typed;   // em branco: conta sem estabelecimento (3.5g3)
         PasswordStrength.problem(req.password(), name, req.email()).ifPresent(p -> { throw ApiException.badRequest(p); });
         // origem acima do limite (429) ou Redis fora (503) param antes do BCrypt; o limite por destino responde 202
         // como os outros casos, então o hash é calculado do mesmo jeito (o tempo não diz se o destino estourou)
@@ -117,14 +118,14 @@ public class Signups {
         tokens.save(AccountToken.issue(user.getId(), AccountToken.Purpose.EMAIL_VERIFY, Tokens.sha256(raw), now));
         log.info("Link de confirmação de cadastro criado para o usuário {}", user.getId());
         return Optional.of(new AccountMail.Message(email, CONFIRM_SUBJECT, """
-                Falta só confirmar o seu e-mail para ativar a conta no Agendaí e criar o seu estabelecimento.
+                Falta só confirmar o seu e-mail para ativar a conta no Agendaí%s.
 
                 Abra o link abaixo em até 24 horas e entre com a senha que você escolheu no cadastro:
 
                 %s
 
                 Não foi você? Ignore este e-mail: sem a confirmação (e a senha do cadastro), nada é ativado.
-                """.formatted(PublicLinks.app(publicUrl, CONFIRM_PAGE, raw))));
+                """.formatted(business == null ? "" : " e criar o seu estabelecimento", PublicLinks.app(publicUrl, CONFIRM_PAGE, raw))));
     }
 
     /**

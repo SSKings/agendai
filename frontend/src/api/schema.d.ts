@@ -1181,7 +1181,7 @@ export interface components {
             priceCents: number;
         };
         RegisterRequest: {
-            businessName: string;
+            businessName?: string | null;
             /** Format: email */
             email: string;
             name: string;

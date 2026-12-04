@@ -127,7 +127,8 @@ A mesma imagem roda em três papéis (perfis do Spring; em dev e nos testes, sem
 
 Cada componente de fundo liga por propriedade (`agendai.outbox.enabled`, `agendai.worker.enabled`,
 `agendai.jobs.enabled`), e os perfis (`application-{migrate,api,worker}.yml`) só as combinam. Ordem de subida: banco
-→ `migrate` → API e worker (cada um sem esperar o outro); o broker → `rabbitmq-init` → worker. Como o worker declara a
+→ `migrate` → API e worker (cada um sem esperar o outro); o broker → `rabbitmq-init` → worker. Fora da imagem do backend,
+o serviço `backup` (pg_dump + age, ADR-019) copia o banco cifrado a cada 6 h com um usuário só de leitura. Como o worker declara a
 topologia na mesma conexão em que publica, o primeiro evento nunca encontra o exchange faltando. Várias instâncias de
 API e de worker podem rodar juntas (outbox com `SKIP LOCKED`, jobs idempotentes; prefetch 2 para uma réplica lenta não
 segurar e-mails que outra mandaria).

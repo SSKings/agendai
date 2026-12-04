@@ -35,7 +35,7 @@
 | Contrato | OpenAPI gerado × `docs/openapi.json` + tipos TS gerados | API e front não divergem |
 | Arquitetura | ArchUnit | Fronteiras entre módulos, nenhuma entidade exposta na API |
 | Frontend | Vitest + Testing Library | Telas, fluxos e erros, com fixtures tipadas pelo contrato |
-| Ponta a ponta | Pilha de produção no CI (nginx, API, worker, PostgreSQL, Redis, RabbitMQ) | Fluxo completo do agendamento e upgrade sobre a versão anterior com dados |
+| Ponta a ponta | Pilha de produção no CI (nginx, API, worker, PostgreSQL, Redis, RabbitMQ) | Fluxo completo do agendamento, upgrade sobre a versão anterior com dados e cópia de segurança cifrada restaurada e comparada com o original (ADR-019) |
 | Carga | k6 | SLOs de arquitetura.md como limites: o CI falha se a latência passar da meta |
 
 ## Convenções

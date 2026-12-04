@@ -176,6 +176,8 @@ jobs:
           DATABASE_PASSWORD=$(openssl rand -hex 24)
           DATABASE_WORKER_USERNAME=agendai_worker
           DATABASE_WORKER_PASSWORD=$(openssl rand -hex 24)
+          DATABASE_BACKUP_USERNAME=agendai_backup
+          DATABASE_BACKUP_PASSWORD=$(openssl rand -hex 24)
           REDIS_PASSWORD=$(openssl rand -hex 24)
           # RABBITMQ_PASSWORD: só a versão da main antes da 3b (passo de upgrade) usa
           RABBITMQ_PASSWORD=$(openssl rand -hex 24)
@@ -191,6 +193,11 @@ jobs:
           MAIL_STARTTLS_REQUIRED=false
           EOF
           chmod 600 deploy/.env.prod
+          # par de chaves das cópias de segurança: a pública vai para o .env.prod; a privada fica fora da pilha (como
+          # em produção) e só o teste de restauração a usa
+          docker build -q -t agendai-backup:local deploy/backup >/dev/null
+          docker run --rm --entrypoint age-keygen agendai-backup:local > ../backup-key.txt 2>/dev/null
+          echo "BACKUP_AGE_RECIPIENT=$(sed -n 's/^# public key: //p' ../backup-key.txt)" >> deploy/.env.prod
           mkdir -p deploy/certs
           openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj "/CN=localhost" \
             -keyout deploy/certs/privkey.pem -out deploy/certs/fullchain.pem 2>/dev/null
@@ -237,7 +244,7 @@ jobs:
           # papéis do banco depois do upgrade (db-init de novo + V12): deploy/check-roles.sql
           set -a; . deploy/.env.prod; set +a
           compose exec -T db psql -v ON_ERROR_STOP=1 -U "$DATABASE_ADMIN_USERNAME" -d "$DATABASE_NAME" \
-            -c "SET agendai.check_app = '$DATABASE_USERNAME'; SET agendai.check_worker = '$DATABASE_WORKER_USERNAME';" \
+            -c "SET agendai.check_app = '$DATABASE_USERNAME'; SET agendai.check_worker = '$DATABASE_WORKER_USERNAME'; SET agendai.check_backup = '${DATABASE_BACKUP_USERNAME:-}';" \
             -f - < deploy/check-roles.sql
 
       - name: Teste ponta a ponta (nginx TLS → API → PostgreSQL e Redis)
@@ -259,6 +266,14 @@ jobs:
           done
           out=$(compose run --rm --no-deps -T -e SPRING_PROFILES_ACTIVE=prod,redrive worker)
           echo "$out" | grep -q 'Reenvio da fila de falhas: 0' || { echo "$out" | tail -40; exit 1; }
+
+      # Cópia de segurança (ADR-019) com a pilha parada (API, worker e nginx): os dados não mudam entre a cópia e a
+      # conferência. Sai cifrada, não abre sem a chave e, restaurada num banco vazio, é igual ao original.
+      - name: Cópia de segurança cifrada e restauração
+        run: |
+          docker compose -p "$PROJECT" -f deploy/docker-compose.prod.yml -f deploy/docker-compose.ci.yml --env-file deploy/.env.prod stop web api worker
+          set -a; . deploy/.env.prod; set +a
+          bash deploy/backup/test-restore.sh ../backup-key.txt
 
       # Barra vulnerabilidade HIGH/CRITICAL que já tem correção. Exceções justificadas e com validade: .trivyignore.yaml
       # A lista vem do compose (com o digest: imagem fixada só por digest não tem tag). O PostgreSQL fica de fora: as

@@ -143,6 +143,72 @@ segue fora do ar e é apagado na data, com `tenant.purged` de ator nulo. Excluir
 estabelecimentos em ordens diferentes: um ciclo raro é desfeito pelo PostgreSQL (a exclusão responde 503 e a pessoa
 tenta de novo; a purga repete na passada seguinte).
 
+## Cópias de segurança (ADR-019)
+
+O serviço `backup` do compose de produção copia o banco a cada `BACKUP_EVERY_SECONDS` (padrão 6 h; falhou, tenta de
+novo em 1 min, dobrando) para o volume `backups`: `agendai-AAAAMMDDTHHMMSSZ.dump.age`, cifrado com a chave pública do
+age (`BACKUP_AGE_RECIPIENT`), com o `.sha256` ao lado, por `BACKUP_KEEP_DAYS` (padrão 14). Ocupa cerca de 60 vezes
+o tamanho de uma cópia (4 por dia × 15 dias): olhe o disco. O CI faz uma cópia, a restaura e sobe a pilha sobre ela em
+todo PR (`deploy/backup/test-restore.sh`).
+
+Nos comandos abaixo, `dc` é `docker compose -f deploy/docker-compose.prod.yml --env-file deploy/.env.prod`, e as
+variáveis vêm de `set -a; . deploy/.env.prod; set +a`.
+
+**Antes de subir a primeira vez** (na SUA máquina, nunca no servidor):
+
+```bash
+age-keygen -o agendai-backup.key        # imprime a chave pública (age1...): vai para BACKUP_AGE_RECIPIENT
+```
+
+Guarde `agendai-backup.key` (a chave privada) **e uma cópia do `.env.prod`** (a cópia do banco traz os nomes dos
+usuários; restaurar com outros nomes falha) em dois lugares seguros e longe do servidor (cofre de senhas + mídia
+offline). Sem a chave as cópias não abrem; no servidor, quem o invadir as abre. Ponha `DATABASE_BACKUP_USERNAME` e
+`DATABASE_BACKUP_PASSWORD` no `.env.prod` e, num banco que já existe, rode o db-init de novo (README) — o
+`03-backup-role.sh` cria o usuário só de leitura.
+
+**No dia a dia:**
+
+- O healthcheck fica `unhealthy` se a cópia mais nova passar de 2 intervalos: `dc ps backup` e `dc logs backup` (cada
+  cópia loga "cópia de segurança pronta" ou "FALHOU").
+- Cópia agora (antes de um deploy arriscado): `dc exec backup backup.sh once`.
+- **Tire as cópias da máquina** (a perda do disco leva o volume junto), por exemplo todo dia:
+  `dc run --rm --no-deps -v /destino:/out --entrypoint sh backup -c 'cp -n /backups/agendai-* /out/'` (o `/destino`
+  gravável pelo uid 70) e depois `rsync`/`rclone` para outro provedor, com retenção própria lá (ex.: 90 dias).
+  Cifradas, podem ir para um armazenamento qualquer. Guarde os `.sha256` junto: quem invadir o servidor tem a chave
+  pública e pode **forjar** uma cópia (o age não diz quem cifrou), e restaurar é feito como superusuário — depois de
+  um incidente, restaure uma cópia de antes dele, conferida pelo sha256 guardado fora.
+
+**Restaurar** (perda ou estrago do banco; ensaie antes de precisar — é o que o CI faz):
+
+1. Pare quem escreve: `dc stop web api worker backup`. Numa máquina nova: `.env.prod` guardado, `dc up -d --wait db`
+   (o db-init cria papéis, extensões e o usuário das cópias).
+2. Restaure num banco ao lado (numa transação só: ou tudo, ou nada). A chave privada entra pela entrada padrão e
+   nunca fica no disco do servidor:
+
+   ```bash
+   dc exec -T db psql -U "$DATABASE_ADMIN_USERNAME" -d postgres -c 'CREATE DATABASE agendai_restaurado'
+   dc run --rm --no-deps -T -e PGUSER="$DATABASE_ADMIN_USERNAME" -e PGPASSWORD="$DATABASE_ADMIN_PASSWORD" \
+     backup restore /backups/agendai-AAAAMMDDTHHMMSSZ.dump.age agendai_restaurado < agendai-backup.key
+   ```
+
+   Cópia vinda de fora do volume: confira o sha256 e monte-a legível pelo uid 70
+   (`-v /caminho/arquivo.dump.age:/r.dump.age:ro`, use `/r.dump.age`).
+3. Troque os bancos (o antigo some: na dúvida, renomeie-o em vez de apagar):
+
+   ```bash
+   dc exec -T db psql -U "$DATABASE_ADMIN_USERNAME" -d postgres \
+     -c "DROP DATABASE $DATABASE_NAME WITH (FORCE)" -c "ALTER DATABASE agendai_restaurado RENAME TO $DATABASE_NAME"
+   ```
+
+4. Rode o db-init de novo (README: permissões do banco, como o CONNECT), confira os papéis (`deploy/check-roles.sql`) e
+   suba tudo: `dc up -d --wait`. O `migrate` vê o histórico do Flyway restaurado e aplica só o que for mais novo.
+
+**O que volta no tempo:** tudo o que foi gravado depois da cópia (até 6 h) some — agendamentos feitos nesse intervalo
+não existem mais: avise os estabelecimentos. E-mails podem sair **em dobro**: os eventos que ainda não tinham sido
+publicados na hora da cópia são publicados de novo, e o registro de lembretes enviados também volta. As mensagens que
+estavam no RabbitMQ apontam para linhas que não existem mais e acabam na fila de falhas: antes de subir o worker, dá
+para esvaziar as filas (`dc exec rabbitmq rabbitmqctl purge_queue <fila>`).
+
 ## Auditoria
 
 O log de ações sensíveis (`audit_log`, 3.5f) guarda só ids, o código da ação e a rede truncada; o dono de cada

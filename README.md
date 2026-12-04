@@ -52,13 +52,16 @@ Documentação interativa da API (só em dev): http://localhost:8080/swagger-ui.
 
 Pilha de produção (nginx com TLS, backend em três papéis — migrate, API e worker —, PostgreSQL, Redis, RabbitMQ), como o CI sobe: veja o cabeçalho de
 [deploy/docker-compose.prod.yml](deploy/docker-compose.prod.yml) e o teste ponta a ponta
-[deploy/e2e-smoke.py](deploy/e2e-smoke.py). Alertas, métricas e reenvio da fila de falhas: [docs/operacao.md](docs/operacao.md).
+[deploy/e2e-smoke.py](deploy/e2e-smoke.py). Alertas, métricas, reenvio da fila de falhas e
+cópias de segurança cifradas (com o roteiro de restauração): [docs/operacao.md](docs/operacao.md).
 
 **Atualizando um banco que já existe** (produção ou o volume de dev): o PostgreSQL só roda `deploy/db-init` com o
 volume vazio, e algumas migrações dependem do que esses scripts criam (papéis, extensões como `btree_gist`). Antes de
 subir a versão nova (o serviço `migrate` aplica as migrações), rode-os de novo — são idempotentes, e é o que o CI faz
 no teste de upgrade. Vindo de antes da 3c1, ponha antes no `.env.prod` o usuário próprio do worker
-(`DATABASE_WORKER_USERNAME`, `DATABASE_WORKER_PASSWORD`) — o compose recusa subir sem ele. Entre o db-init e o worker
+(`DATABASE_WORKER_USERNAME`, `DATABASE_WORKER_PASSWORD`) — o compose recusa subir sem ele. Vindo de antes das cópias
+de segurança, ponha `DATABASE_BACKUP_USERNAME`, `DATABASE_BACKUP_PASSWORD` e `BACKUP_AGE_RECIPIENT` (ver
+[docs/operacao.md](docs/operacao.md), "Cópias de segurança") — idem. Entre o db-init e o worker
 novo subir, o worker antigo pode falhar ao publicar ou enviar (o banco já não o deixa): é passageiro, nada se perde (os
 e-mails voltam pela fila de espera e o outbox espera). Trocou o nome do worker? Apague o login antigo
 (`DROP ROLE <antigo>`). Depois, `deploy/check-roles.sql` confere os papéis (o CI roda):

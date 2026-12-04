@@ -86,6 +86,8 @@ public class SecurityConfig {
                 })
                 .addFilterBefore(new RequestSizeLimitFilter(props.maxRequestBytes()), UsernamePasswordAuthenticationFilter.class)
                 .addFilterBefore(new RateLimitFilter(props.rateLimit().authPerMinute(), redis, clock), UsernamePasswordAuthenticationFilter.class)
+                .addFilterBefore(RateLimitFilter.forExports(props.rateLimit().exportPerMinute(), redis, clock),
+                        UsernamePasswordAuthenticationFilter.class)
                 .addFilterBefore(RateLimitFilter.forPublicPages(props.rateLimit().publicPerMinute(), props.rateLimit().publicPerBusinessMinute(), redis, clock),
                         UsernamePasswordAuthenticationFilter.class)
                 // criado aqui (e não como @Bean): só roda dentro da cadeia de segurança, nunca registrado de novo no

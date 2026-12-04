@@ -35,7 +35,7 @@ class AuthServiceTest {
     AuthServiceTest() {
         when(encoder.encode(any())).thenReturn("dummy");
         AgendaiProperties props = new AgendaiProperties(new AgendaiProperties.Jwt("x".repeat(64), 15),
-                new AgendaiProperties.Refresh(30, true), new AgendaiProperties.Login(5, 15), new AgendaiProperties.RateLimit(20, 120, 1200),
+                new AgendaiProperties.Refresh(30, true), new AgendaiProperties.Login(5, 15), new AgendaiProperties.RateLimit(20, 120, 1200, 10),
                 65536, new AgendaiProperties.Cors(List.of()));
         service = new AuthService(users, encoder, mock(JwtService.class), refreshTokens, accountTokens, signups, mock(Devices.class), mock(AccountNotices.class), mock(com.sskings.agendai.db.Audit.class), props, new MutableClock());
     }

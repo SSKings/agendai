@@ -203,6 +203,17 @@ Pendente: limpeza dos bloqueios antigos (job com trava, junto com a de `refresh_
   profissional, status e preço (agenda e caixa). Com agendamento por acontecer (pendente ou confirmado), 409 (cancele
   antes). O telefone liberado pode voltar num cadastro novo. Testes: `CustomerPrivacyIntegrationTest` (só o dono;
   outro estabelecimento 404; o link pessoal para de valer).
+- **Dados do dono e da equipe (3.5g2a):** cada conta exporta os próprios dados (`GET /api/me/export`: cadastro, os
+  estabelecimentos de que participa e as datas dos aparelhos conhecidos — nada de hash de senha, versão do token,
+  contadores de bloqueio ou marca do aparelho); o **dono** exporta o estabelecimento inteiro (`GET
+  /api/tenants/{id}/export`: cadastro, política, serviços, equipe com expediente, clientes e agendamentos — nada do
+  código de confirmação, do link pessoal nem da conta de ninguém da equipe), com teto de 20.000 clientes e 20.000
+  agendamentos (os mais recentes, com `customersTruncated`/`bookingsTruncated`), numa foto só do banco (REPEATABLE
+  READ). As duas levam `formatVersion` e são auditadas (`account.exported`, `tenant.exported`). Limite próprio por IP
+  (`RateLimitFilter.forExports`, `rl:export:`, 10/min, junto com a exportação de cliente): exportar não gasta o
+  orçamento do login de quem está atrás do mesmo IP.
+  Testes: `AccountChangesIntegrationTest.exportAccount`, `CustomerPrivacyIntegrationTest.businessExport` (profissional
+  403, outro estabelecimento 404) e `businessExportTruncated`, `RateLimitFilterTest`.
 - **Titular certo:** a página liga o agendamento ao cadastro pelo telefone, e outra pessoa pode ter agendado com ele.
   A agenda mostra quem agendou e, quando difere, o cadastro (`registeredName`) — é sobre ele que exportar e apagar
   agem, e a confirmação nomeia o cadastro e o telefone. A exportação não entrega o contato de terceiro (nome e e-mail

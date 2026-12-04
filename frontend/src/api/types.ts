@@ -10,6 +10,8 @@ export type User = S['UserView']
 export type Me = S['MeResponse']
 export type Tenant = S['TenantView']
 export type Role = Tenant['role']
+export type AccountExport = S['AccountExportView']
+export type BusinessExport = S['BusinessExportView']
 export type RegisterInput = S['RegisterRequest']
 
 export type ServiceView = S['ServiceView']

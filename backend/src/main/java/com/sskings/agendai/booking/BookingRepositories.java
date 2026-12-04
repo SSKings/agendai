@@ -80,6 +80,11 @@ interface BookingRepository extends JpaRepository<Booking, UUID> {
     /** Os agendamentos de um cliente (exportação LGPD), do mais recente para trás, com teto. */
     List<Booking> findByTenantIdAndCustomerIdOrderByStartsAtDesc(UUID tenantId, UUID customerId, Limit limit);
 
+    /** Exportação do estabelecimento (3.5g2a): todos, do mais recente para trás, com teto (índice tenant_id, starts_at). */
+    @Query("select b from Booking b where b.tenantId = :tenant order by b.startsAt desc, b.id desc")
+    @org.springframework.data.jpa.repository.QueryHints(@jakarta.persistence.QueryHint(name = org.hibernate.jpa.HibernateHints.HINT_READ_ONLY, value = "true"))
+    List<Booking> allOf(@Param("tenant") UUID tenantId, Limit limit);
+
     /** Ainda por acontecer e ocupando o horário: o cliente não pode ser apagado com isso marcado. */
     boolean existsByTenantIdAndCustomerIdAndStatusInAndStartsAtAfter(UUID tenantId, UUID customerId,
                                                                      Collection<BookingStatus> statuses, Instant after);
@@ -132,6 +137,11 @@ interface CustomerRepository extends JpaRepository<Customer, UUID> {
     Optional<Customer> findByTenantIdAndPhone(UUID tenantId, String phone);
 
     List<Customer> findByTenantIdAndIdIn(UUID tenantId, Collection<UUID> ids);
+
+    /** Exportação do estabelecimento (3.5g2a): todos, do mais recente para trás, com teto (índice da V22). */
+    @Query("select c from Customer c where c.tenantId = :tenant order by c.createdAt desc, c.id desc")
+    @org.springframework.data.jpa.repository.QueryHints(@jakarta.persistence.QueryHint(name = org.hibernate.jpa.HibernateHints.HINT_READ_ONLY, value = "true"))
+    List<Customer> allOf(@Param("tenant") UUID tenantId, Limit limit);
 
     Optional<Customer> findByIdAndTenantId(UUID id, UUID tenantId);
 

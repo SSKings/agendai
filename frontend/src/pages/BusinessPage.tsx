@@ -2,6 +2,7 @@ import { useCallback, useState } from 'react'
 import { profiles } from '../api/policy'
 import type { TenantProfile } from '../api/types'
 import { useAuth } from '../auth/AuthContext'
+import { ExportData } from '../components/ExportData'
 import { Alert, Field, Submit } from '../components/fields'
 import { useLoad } from '../components/useLoad'
 import { useSubmit } from '../components/useSubmit'
@@ -13,7 +14,21 @@ export function BusinessPage() {
   const load = useCallback(() => profiles.get(tenant.id), [tenant.id])
   const { data, error } = useLoad(load, 'Não foi possível carregar o estabelecimento.')
   if (error) return <Alert>{error}</Alert>
-  return data && <BusinessForm tenantId={tenant.id} initial={data} owner={tenant.role === 'OWNER'} />
+  const owner = tenant.role === 'OWNER'
+  return data && (
+    <div className="space-y-4">
+      <BusinessForm tenantId={tenant.id} initial={data} owner={owner} />
+      {owner && (
+        <div className="max-w-md space-y-2 rounded-xl bg-white p-4 ring-1 ring-slate-200">
+          <h2 className="text-lg font-semibold text-slate-900">Dados do estabelecimento</h2>
+          <p className="text-sm text-slate-600">
+            Um arquivo com o cadastro, a política, os serviços, a equipe com o expediente, os clientes e os agendamentos.
+          </p>
+          <ExportData label="Exportar tudo" filename={`agendai-${data.slug}.json`} load={() => profiles.exportAll(tenant.id)} />
+        </div>
+      )}
+    </div>
+  )
 }
 
 function BusinessForm({ tenantId, initial, owner }: { tenantId: string; initial: TenantProfile; owner: boolean }) {

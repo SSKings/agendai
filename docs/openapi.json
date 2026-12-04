@@ -19,6 +19,35 @@
         "required" : [ "tenantId" ],
         "type" : "object"
       },
+      "AccountExportView" : {
+        "properties" : {
+          "account" : {
+            "$ref" : "#/components/schemas/ExportedAccount"
+          },
+          "businesses" : {
+            "items" : {
+              "$ref" : "#/components/schemas/TenantView"
+            },
+            "type" : "array"
+          },
+          "devices" : {
+            "items" : {
+              "$ref" : "#/components/schemas/ExportedDevice"
+            },
+            "type" : "array"
+          },
+          "exportedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "formatVersion" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "account", "businesses", "devices", "exportedAt", "formatVersion" ],
+        "type" : "object"
+      },
       "AgendaView" : {
         "properties" : {
           "bookings" : {
@@ -173,6 +202,111 @@
           }
         },
         "required" : [ "customer", "end", "id", "outsideHours", "priceCents", "professionalId", "serviceId", "start", "status" ],
+        "type" : "object"
+      },
+      "BusinessBooking" : {
+        "properties" : {
+          "contactEmail" : {
+            "type" : [ "string", "null" ]
+          },
+          "contactName" : {
+            "type" : [ "string", "null" ]
+          },
+          "createdAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "customerId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "end" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "note" : {
+            "type" : [ "string", "null" ]
+          },
+          "priceCents" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "professionalId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "serviceId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "source" : {
+            "enum" : [ "PANEL", "PUBLIC" ],
+            "type" : "string"
+          },
+          "start" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "status" : {
+            "enum" : [ "PENDING", "CONFIRMED", "COMPLETED", "NO_SHOW", "CANCELLED", "EXPIRED" ],
+            "type" : "string"
+          }
+        },
+        "required" : [ "createdAt", "customerId", "end", "id", "priceCents", "professionalId", "serviceId", "source", "start", "status" ],
+        "type" : "object"
+      },
+      "BusinessExportView" : {
+        "properties" : {
+          "bookings" : {
+            "items" : {
+              "$ref" : "#/components/schemas/BusinessBooking"
+            },
+            "type" : "array"
+          },
+          "bookingsTruncated" : {
+            "type" : "boolean"
+          },
+          "business" : {
+            "$ref" : "#/components/schemas/Profile"
+          },
+          "customers" : {
+            "items" : {
+              "$ref" : "#/components/schemas/ExportedCustomer"
+            },
+            "type" : "array"
+          },
+          "customersTruncated" : {
+            "type" : "boolean"
+          },
+          "exportedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "formatVersion" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "policy" : {
+            "$ref" : "#/components/schemas/Policy"
+          },
+          "professionals" : {
+            "items" : {
+              "$ref" : "#/components/schemas/ExportedProfessional"
+            },
+            "type" : "array"
+          },
+          "services" : {
+            "items" : {
+              "$ref" : "#/components/schemas/ServiceView"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [ "bookings", "bookingsTruncated", "business", "customers", "customersTruncated", "exportedAt", "formatVersion", "policy", "professionals", "services" ],
         "type" : "object"
       },
       "BusinessView" : {
@@ -397,6 +531,30 @@
         "required" : [ "id", "name", "registeredName" ],
         "type" : "object"
       },
+      "ExportedAccount" : {
+        "properties" : {
+          "createdAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "email" : {
+            "type" : "string"
+          },
+          "emailVerifiedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "createdAt", "email", "emailVerifiedAt", "id", "name" ],
+        "type" : "object"
+      },
       "ExportedBooking" : {
         "properties" : {
           "contactEmail" : {
@@ -470,6 +628,49 @@
           }
         },
         "required" : [ "createdAt", "id", "name" ],
+        "type" : "object"
+      },
+      "ExportedDevice" : {
+        "properties" : {
+          "firstSeen" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "lastSeen" : {
+            "format" : "date-time",
+            "type" : "string"
+          }
+        },
+        "required" : [ "firstSeen", "lastSeen" ],
+        "type" : "object"
+      },
+      "ExportedProfessional" : {
+        "properties" : {
+          "active" : {
+            "type" : "boolean"
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "serviceIds" : {
+            "items" : {
+              "format" : "uuid",
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "workingHours" : {
+            "items" : {
+              "$ref" : "#/components/schemas/WorkingInterval"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [ "active", "id", "name", "serviceIds", "workingHours" ],
         "type" : "object"
       },
       "ForgotPasswordRequest" : {
@@ -1364,6 +1565,24 @@
         "tags" : [ "account-controller" ]
       }
     },
+    "/api/me/export" : {
+      "get" : {
+        "operationId" : "export_2",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AccountExportView"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "account-controller" ]
+      }
+    },
     "/api/me/name" : {
       "put" : {
         "operationId" : "changeName",
@@ -1933,6 +2152,33 @@
           }
         },
         "tags" : [ "tenant-controller" ]
+      }
+    },
+    "/api/tenants/{id}/export" : {
+      "get" : {
+        "operationId" : "export_1",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/BusinessExportView"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "business-export-controller" ]
       }
     },
     "/api/tenants/{id}/membership" : {

@@ -46,6 +46,15 @@ class RateLimitFilterTest {
         assertThat(RateLimitFilter.limited("PUT", "/api/me")).isFalse();
         assertThat(RateLimitFilter.limited("POST", "/api/me/email")).as("troca de e-mail confere a senha atual").isTrue();
         assertThat(RateLimitFilter.limited("PUT", "/api/me/email")).isFalse();
+        assertThat(RateLimitFilter.limited("GET", "/api/me/export")).as("exportar tem orçamento próprio").isFalse();
+        assertThat(RateLimitFilter.export("GET", "/api/me/export")).as("exportações: respostas grandes").isTrue();
+        assertThat(RateLimitFilter.export("GET", "/api/tenants/t1/export")).isTrue();
+        assertThat(RateLimitFilter.export("GET", "/api/tenants/t1/customers/c1/export")).isTrue();
+        assertThat(RateLimitFilter.export("POST", "/api/me/export")).isFalse();
+        assertThat(RateLimitFilter.export("GET", "/api/me/exports")).isFalse();
+        assertThat(RateLimitFilter.export("GET", "/api/tenants/t1/profile")).isFalse();
+        assertThat(RateLimitFilter.export("GET", "/api/tenants/t1/bookings/x/export")).as("só as três, exatas").isFalse();
+        assertThat(RateLimitFilter.export("GET", "/api/public/x/export")).isFalse();
         assertThat(RateLimitFilter.publicPage("GET", "/api/public/barbearia")).isTrue();
         assertThat(RateLimitFilter.publicPage("GET", "/api/publicx")).isFalse();
         assertThat(RateLimitFilter.publicPage("GET", "/api/tenants/x")).isFalse();
@@ -156,6 +165,26 @@ class RateLimitFilterTest {
         assertThat(keys).containsExactly("rl:public:1.1.1.1:" + minute, "rl:public:t:barbearia:" + minute,
                 "rl:public:2.2.2.2:" + minute, "rl:public:t:barbearia:" + minute,
                 "rl:public:3.3.3.3:" + minute, "rl:public:t:barbearia:" + minute);
+    }
+
+    @Test
+    @DisplayName("Exportações: orçamento próprio (rl:export:); esgotá-lo não dá 429 no login do mesmo IP")
+    void exportBudgetIsSeparate() throws Exception {
+        java.util.List<String> keys = new java.util.ArrayList<>();
+        StringRedisTemplate redis = redisCounting(keys, 2, 1);
+        MockFilterChain blocked = new MockFilterChain();
+        MockHttpServletRequest exp = new MockHttpServletRequest("GET", "/api/tenants/t1/export");
+        exp.setRemoteAddr("1.1.1.1");
+        MockHttpServletResponse r = new MockHttpServletResponse();
+        RateLimitFilter.forExports(1, redis, new MutableClock()).doFilter(exp, r, blocked);
+        assertThat(r.getStatus()).isEqualTo(429);
+        MockFilterChain login = new MockFilterChain();
+        MockHttpServletRequest req = new MockHttpServletRequest("POST", "/api/auth/login");
+        req.setRemoteAddr("1.1.1.1");
+        new RateLimitFilter(1, redis, new MutableClock()).doFilter(req, new MockHttpServletResponse(), login);
+        assertThat(login.getRequest()).isNotNull();
+        assertThat(keys.get(0)).startsWith("rl:export:1.1.1.1:");
+        assertThat(keys.get(1)).startsWith("rl:auth:1.1.1.1:");
     }
 
     @Test

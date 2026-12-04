@@ -123,6 +123,12 @@ linhas): os limites por destino são fixos no código (mudar exige versão nova)
 limite por origem da página pública (`PUBLIC_RATE_LIMIT_PER_MINUTE`, `PUBLIC_RATE_LIMIT_PER_BUSINESS_MINUTE`), que
 segura um robô concentrado, não um distribuído.
 
+## Exportações (3.5g2a)
+
+O dono exporta o estabelecimento inteiro e cada conta exporta a própria (JSON, até 20.000 clientes e 20.000
+agendamentos, montado na memória da API — uns 10–15 MB no teto). Limite por IP: `EXPORT_RATE_LIMIT_PER_MINUTE`
+(padrão 10), separado do login. Cada exportação fica no log de auditoria (`tenant.exported`, `account.exported`).
+
 ## Auditoria
 
 O log de ações sensíveis (`audit_log`, 3.5f) guarda só ids, o código da ação e a rede truncada; o dono de cada

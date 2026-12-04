@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { auth } from '../api/agendai'
 import { useAuth } from '../auth/AuthContext'
+import { ExportData } from '../components/ExportData'
 import { Alert, Field, Submit } from '../components/fields'
 import { useSubmit } from '../components/useSubmit'
 import { PASSWORD_HINT, PASSWORD_RULE } from '../lib/messages'
@@ -36,6 +37,13 @@ export function AccountPage() {
       </form>
       <NameForm />
       <EmailForm />
+      <div className="mt-6 space-y-2 rounded-2xl bg-white p-6 shadow-sm ring-1 ring-slate-200">
+        <h2 className="font-semibold text-slate-900">Seus dados</h2>
+        <p className="text-sm text-slate-600">
+          Um arquivo com o que o Agendaí guarda da sua conta. Os dados de cada estabelecimento saem pela tela dele.
+        </p>
+        <ExportData label="Exportar meus dados" filename="agendai-minha-conta.json" load={auth.exportAccount} />
+      </div>
     </section>
   )
 }

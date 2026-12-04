@@ -137,6 +137,12 @@ padrão de hora em hora, até 100 por passada) apaga tudo do estabelecimento. Pa
 apagamento deixa a linha `tenant.purged` (alvo = id) no log de auditoria; os links ficam em `retired_slugs`. Cópias de
 segurança antigas ainda têm os dados até vencerem.
 
+Conta excluída (3.5g2c) é apagada na hora, sem carência; no log fica `account.deleted` com o id (ator nulo). Um
+estabelecimento em encerramento pode ficar sem dono (o único dono excluiu a conta; os profissionais seguem na equipe):
+segue fora do ar e é apagado na data, com `tenant.purged` de ator nulo. Excluir a conta e a purga travam
+estabelecimentos em ordens diferentes: um ciclo raro é desfeito pelo PostgreSQL (a exclusão responde 503 e a pessoa
+tenta de novo; a purga repete na passada seguinte).
+
 ## Auditoria
 
 O log de ações sensíveis (`audit_log`, 3.5f) guarda só ids, o código da ação e a rede truncada; o dono de cada

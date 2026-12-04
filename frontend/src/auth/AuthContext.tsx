@@ -16,6 +16,8 @@ interface AuthState {
   confirmEmail: (token: string, password: string) => Promise<void>
   logout: () => Promise<void>
   changePassword: (current: string, next: string) => Promise<void>
+  /** Exclui a conta (com a senha) e sai. */
+  deleteAccount: (password: string) => Promise<void>
   /** Busca /api/me de novo (ex.: entrou num estabelecimento pelo convite). */
   reload: () => Promise<void>
 }
@@ -65,6 +67,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // a API revoga todas as sessões e devolve uma nova só para este aparelho
     changePassword: async (current, next) => setAccessToken((await auth.changePassword(current, next)).accessToken),
     reload: async () => setMe(await auth.me()),
+    deleteAccount: async (password) => {
+      await auth.deleteAccount(password)
+      forgetInvite()
+      clear()
+    },
   }
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

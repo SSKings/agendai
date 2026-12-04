@@ -351,7 +351,8 @@ por um gatilho que pega a mesma trava antes de contar (inclusive na exclusão de
 estabelecimento não esbarra nele.
 **Consequência:** a "uma conta, um estabelecimento próprio" vale para criar (`POST /api/tenants`), não para receber a
 propriedade: uma conta pode ser dona de mais de um. Um dono que perca o acesso à conta é resolvido pelo outro dono ou
-pelo suporte — o sistema nunca fica com um estabelecimento sem ninguém que o administre.
+pelo suporte — o sistema nunca fica com um estabelecimento sem ninguém que o administre. (Exceção, 3.5g2c: o
+estabelecimento em encerramento cujo único dono excluiu a conta — ver a emenda ao ADR-018.)
 
 ## Emenda ao ADR-015 (3.5g2b) — links de estabelecimento apagado
 
@@ -375,3 +376,8 @@ estabelecimento, com o id apagado como alvo e quem pediu o encerramento como ato
 **Consequência:** o dono fica até 30 dias com o estabelecimento "em encerramento" (sem página e sem agendamento novo, mas
 exportando os dados) e, por ainda ter um estabelecimento próprio, não cria outro nesse tempo. Criar agendamento ganha
 uma trava compartilhada a mais por transação (barata; entra na medição quando o teste de carga k6 existir).
+
+**Emenda (3.5g2c):** a única dona de um estabelecimento em encerramento pode excluir a conta sem esperar a carência
+(V24: o gatilho "pelo menos um dono" deixa passar a SAÍDA do único dono de um estabelecimento em encerramento;
+rebaixá-lo continua barrado). Ele fica sem dono — os profissionais seguem na equipe, sem poder desistir —, fora do ar,
+até a purga: o pedido de quem saiu é cumprido. É a única exceção ao ADR-017.

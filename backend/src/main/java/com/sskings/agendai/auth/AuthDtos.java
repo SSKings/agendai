@@ -63,6 +63,9 @@ public final class AuthDtos {
 
     public record ClosingView(java.time.Instant closingAt) {}
 
+    /** Excluir a conta (3.5g2c): a senha atual, como nas outras ações sem volta. */
+    public record DeleteAccountRequest(@NotBlank @Size(max = 200) String currentPassword) {}
+
     /** Pedir a troca do e-mail: o endereço novo (regras do cadastro) e a senha atual. */
     public record ChangeEmailRequest(
             @NotBlank @Email @Size(max = 150) @Pattern(regexp = "^[\\x21-\\x7E]+$", message = "must use only ASCII characters") String newEmail,

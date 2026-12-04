@@ -2,12 +2,14 @@ package com.sskings.agendai.tenant;
 
 import com.sskings.agendai.common.ApiException;
 import com.sskings.agendai.db.Audit;
+import com.sskings.agendai.db.DbSession;
 import com.sskings.agendai.security.CurrentUser;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
@@ -22,9 +24,12 @@ public class Team {
 
     static final String LAST_OWNER = "Business needs another owner first";
     static final String OWNER_ACCOUNT = "Account is an owner of this business";
+    static final String SOLE_OWNER = "Account is the only owner of a business";
 
     private final TenantAccess access;
     private final MembershipRepository memberships;
+    private final TenantRepository tenants;
+    private final DbSession db;
     private final Audit audit;
 
     /** Sai do estabelecimento (profissional, ou dono que não é o único). Os agendamentos e o profissional ficam. */
@@ -70,6 +75,30 @@ public class Team {
         if (m.getRole() == Role.OWNER) throw ApiException.conflict(OWNER_ACCOUNT);
         memberships.delete(m);   // a FK de professionals.user_id desfaz o vínculo no flush (antes de consulta ou commit)
         audit.record("team.member_removed", tenantId, userId);
+    }
+
+    /**
+     * Antes de apagar a conta de quem está logado (3.5g2c): pega a trava de cada estabelecimento em que ela participa,
+     * sempre na mesma ordem (dois apagamentos simultâneos com estabelecimentos em comum não se travam em ciclo; o
+     * gatilho "pelo menos um dono" reentra nelas) e, já com a trava, relê a participação e os donos — o que mudou
+     * enquanto esperava vale. Recusa (409) se ela for a única dona de algum que não esteja em encerramento: antes,
+     * passe a propriedade ou peça o encerramento. Com a purga (que trava vários em outra ordem) pode haver um ciclo
+     * raro: o PostgreSQL o desfaz e quem perde tenta de novo (503 aqui; a purga, na passada seguinte).
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void releaseAccount() {
+        UUID me = CurrentUser.get().getId();
+        List<UUID> mine = memberships.viewsOf(me).stream().map(TenantService.TenantView::id).sorted().toList();
+        for (UUID tenantId : mine) {
+            db.enterTenant(tenantId);
+            db.lockTenant(tenantId);
+            if (memberships.findByIdTenantIdAndIdUserId(tenantId, me).isEmpty()) continue;   // tirada da equipe no meio
+            List<UUID> owners = memberships.ownersOf(tenantId);
+            if (owners.size() == 1 && owners.contains(me) && tenants.closingAtOf(tenantId).isEmpty()) {
+                throw ApiException.conflict(SOLE_OWNER);
+            }
+            audit.record("team.member_left", tenantId, me);   // no log do estabelecimento (o ator vira nulo com a conta)
+        }
     }
 
     /** As contas donas do estabelecimento (depois do guard). */

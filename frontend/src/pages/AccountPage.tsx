@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { auth } from '../api/agendai'
 import { useAuth } from '../auth/AuthContext'
 import { ExportData } from '../components/ExportData'
-import { Alert, Field, Submit } from '../components/fields'
+import { Alert, Button, Field, Submit } from '../components/fields'
 import { useSubmit } from '../components/useSubmit'
 import { PASSWORD_HINT, PASSWORD_RULE } from '../lib/messages'
 
@@ -44,7 +44,38 @@ export function AccountPage() {
         </p>
         <ExportData label="Exportar meus dados" filename="agendai-minha-conta.json" load={auth.exportAccount} />
       </div>
+      <DeleteAccount />
     </section>
+  )
+}
+
+/** Excluir a conta (3.5g2c): pede a senha numa segunda etapa; deu certo → a sessão acaba e o Gate leva ao login. */
+function DeleteAccount() {
+  const { deleteAccount } = useAuth()
+  const [open, setOpen] = useState(false)
+  const [password, setPassword] = useState('')
+  const { busy, error, onSubmit } = useSubmit(() => deleteAccount(password), 'Não foi possível excluir a conta.')
+  return (
+    <div className="mt-6 space-y-3 rounded-2xl bg-white p-6 shadow-sm ring-1 ring-red-200">
+      <h2 className="font-semibold text-slate-900">Excluir a conta</h2>
+      <p className="text-sm text-slate-600">
+        Apaga a sua conta e tira você de todas as equipes. Se você for o único dono de um estabelecimento, passe a
+        propriedade a outra pessoa ou peça o encerramento dele antes. Exporte os seus dados primeiro: não tem volta.
+      </p>
+      {!open ? (
+        <Button onClick={() => setOpen(true)}>Excluir a conta…</Button>
+      ) : (
+        <form onSubmit={onSubmit} className="space-y-3">
+          <Field label="Sua senha (para excluir)" type="password" autoComplete="current-password" required maxLength={200}
+            value={password} onChange={(e) => setPassword(e.target.value)} />
+          {error && <Alert>{error}</Alert>}
+          <div className="flex gap-2">
+            <div className="w-56"><Submit busy={busy}>Excluir a conta de vez</Submit></div>
+            <Button onClick={() => setOpen(false)}>Voltar</Button>
+          </div>
+        </form>
+      )}
+    </div>
   )
 }
 

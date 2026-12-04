@@ -92,6 +92,19 @@ class AccountNotices {
                 """.formatted(business)));
     }
 
+    static final String ACCOUNT_DELETED = "Sua conta do Agendaí foi excluída";
+
+    /** Ao endereço da conta que acabou de ser apagada (o e-mail vai depois do commit; o endereço fica só na mensagem). */
+    void accountDeleted(User user) {
+        mail.sendAfterCommit(new AccountMail.Message(user.getEmail(), ACCOUNT_DELETED, """
+                A sua conta do Agendaí foi excluída, junto com o seu acesso às equipes de que participava. Os \
+                agendamentos que você atendeu continuam com os estabelecimentos.
+
+                Não foi você? Alguém usou a sua senha do Agendaí: se ela é a mesma de outros serviços (inclusive do seu \
+                e-mail), troque-a lá agora, e fale com o suporte.
+                """));
+    }
+
     /** Navegador e sistema por uma lista fechada: o User-Agent é texto do cliente e nunca vai cru para o e-mail. */
     static String describe(String userAgent) {
         String ua = userAgent == null ? "" : userAgent;

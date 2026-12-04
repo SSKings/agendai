@@ -215,6 +215,17 @@ Pendente: limpeza dos bloqueios antigos (job com trava, junto com a de `refresh_
   orçamento do login de quem está atrás do mesmo IP.
   Testes: `AccountChangesIntegrationTest.exportAccount`, `CustomerPrivacyIntegrationTest.businessExport` (profissional
   403, outro estabelecimento 404) e `businessExportTruncated`, `RateLimitFilterTest`.
+- **Excluir a conta (3.5g2c):** `POST /api/me/deletion` com a senha (falha conta para o bloqueio, numa transação
+  própria; rota no limite por IP das que conferem senha); pega a trava de cada estabelecimento da conta em ordem fixa e
+  relê a participação e os donos já com a trava e recusa (409) se ela for a única dona de um que não
+  esteja em encerramento — o banco garante o mesmo (gatilho da V21,
+  que a V24 deixa passar só a saída do único dono de um estabelecimento em encerramento — rebaixá-lo continua
+  barrado). Apaga em cascata as participações, sessões (refresh),
+  links por e-mail, aparelhos conhecidos e convites criados por ela; o profissional vinculado fica sem conta e os
+  agendamentos ficam. No log: `team.member_left` em cada equipe e `account.deleted` (alvo = id), com o ator nulo depois
+  da exclusão; e-mail de aviso ao endereço; o cookie da sessão é apagado na resposta e o access token deixa de valer
+  (a conta não existe). Testes: `AccountDeletionIntegrationTest` (`refusals`, `deletes`, `noTeams`, `waitsForTheLock`),
+  `RateLimitFilterTest`; front: `accountDeletion.test.tsx`.
 - **Titular certo:** a página liga o agendamento ao cadastro pelo telefone, e outra pessoa pode ter agendado com ele.
   A agenda mostra quem agendou e, quando difere, o cadastro (`registeredName`) — é sobre ele que exportar e apagar
   agem, e a confirmação nomeia o cadastro e o telefone. A exportação não entrega o contato de terceiro (nome e e-mail

@@ -21,4 +21,13 @@ public final class ClientSource {
             return ip;
         }
     }
+
+    /** A rede, não o aparelho: IPv4 sem o último número (a.b.c.x), IPv6 pelo /64; sem endereço, null. */
+    public static String network(String ip) {
+        if (ip == null) return null;
+        String source = of(ip);
+        if (source.contains(":")) return source;
+        int dot = source.lastIndexOf('.');
+        return dot < 0 ? null : source.substring(0, dot) + ".x";
+    }
 }

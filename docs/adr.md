@@ -321,3 +321,19 @@ estabelecimento; voltar a um antigo próprio é permitido (ele deixa de ser apel
 redirecionamento HTTP: a página responde no endereço antigo como no novo.
 **Consequência:** nenhum link enviado quebra; um endereço usado uma vez fica com o estabelecimento enquanto ele existir
 (o encerramento, na 3.5g, decide o que acontece com eles). O teto de 3 evita que alguém acumule endereços.
+
+## ADR-016 — Papel no RLS e log de auditoria só por função
+
+**Contexto:** o RLS garantia "deste estabelecimento", mas "só o dono altera a equipe e o estabelecimento" estava só
+na aplicação (`TenantAccess.owner`). E não havia registro de quem fez as ações sensíveis.
+**Decisão (3.5f):** `app_role()` (`SECURITY DEFINER`, lê a participação de quem está logado no estabelecimento da
+transação) entra nas políticas de escrita de `memberships`, `tenants` e `tenant_slug_aliases`. O log de auditoria é
+uma tabela que só o dono das tabelas toca: a API grava por `audit_write` (o ator é o usuário da transação) e o dono
+do estabelecimento lê por `audit_recent`; o worker expira por `audit_purge` (180 dias, piso no banco). Só ids e
+códigos, nunca dado pessoal.
+**Consequência:** um bug que pule o guard do dono não altera o estabelecimento nem a equipe; quem tomar a API não
+apaga nem altera o rastro (ler e forjar linhas ainda pode, se passando por um usuário: o RLS por papel protege contra
+bug, não contra a API comprometida). As ações da conta (sem estabelecimento) não aparecem para ninguém pela API, só
+para quem consulta como dono das tabelas (operacao.md). O preço: cada política de escrita consulta a participação (uma busca por chave primária) e as
+ações auditadas gravam uma linha a mais na própria transação.
+

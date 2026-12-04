@@ -152,6 +152,8 @@ agendai:
     every: PT1M                  # lembretes 24 h e 2 h antes (Reminders, papel worker)
     batch: 100
     max-batches: 20
+  audit:
+    every: PT6H                  # retenção do log de auditoria (AuditRetention), uma instância por vez
   redrive:
     max: 1000                    # comando avulso de reenvio da fila de falhas (docs/operacao.md)
   max-request-bytes: 65536       # a API só recebe JSON pequeno

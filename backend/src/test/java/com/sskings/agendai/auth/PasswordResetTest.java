@@ -40,7 +40,7 @@ class PasswordResetTest {
     private final TransactionTemplate tx = mock(TransactionTemplate.class);
 
     private PasswordReset service(AccountEmailLimits limits) {
-        return new PasswordReset(users, tokens, refreshTokens, limits, mail, mock(Signups.class), mock(PasswordEncoder.class), tx, clock, "https://agendai.app/");
+        return new PasswordReset(users, tokens, refreshTokens, limits, mail, mock(Signups.class), mock(com.sskings.agendai.db.Audit.class), mock(PasswordEncoder.class), tx, clock, "https://agendai.app/");
     }
 
     @Test

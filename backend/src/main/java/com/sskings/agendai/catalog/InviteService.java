@@ -41,6 +41,7 @@ public class InviteService {
     private final InviteRepository invites;
     private final com.sskings.agendai.tenant.TenantService tenants;
     private final Clock clock;
+    private final com.sskings.agendai.db.Audit audit;
 
     @Transactional
     public InviteView create(UUID tenantId, UUID professionalId) {
@@ -54,6 +55,7 @@ public class InviteService {
         String code = Tokens.random();
         Instant expiresAt = now.plus(VALIDITY);
         invites.save(new Invite(tenantId, professionalId, Tokens.sha256(code), CurrentUser.get().getId(), now, expiresAt));
+        audit.record("team.invite_created", tenantId, professionalId);
         return new InviteView(code, expiresAt);
     }
 

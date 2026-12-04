@@ -28,6 +28,13 @@ BEGIN
     IF has_table_privilege(app, 'public.processed_events', 'SELECT,INSERT,UPDATE,DELETE,TRUNCATE') THEN
         RAISE EXCEPTION 'a API mexe na idempotência do worker';
     END IF;
+    -- 3.5f: o log de auditoria só cresce pela função; a API não lê nem apaga o rastro, e só o worker o expira
+    IF to_regclass('public.audit_log') IS NOT NULL
+       AND (has_table_privilege(app, 'public.audit_log', 'SELECT,INSERT,UPDATE,DELETE,TRUNCATE')
+            OR has_function_privilege(app, 'audit_purge(timestamptz, integer)', 'EXECUTE')
+            OR has_function_privilege(worker, 'audit_write(varchar, uuid, uuid, varchar, uuid)', 'EXECUTE')) THEN
+        RAISE EXCEPTION 'log de auditoria aberto a quem não devia';
+    END IF;
     IF to_regclass('public.reminder_opt_outs') IS NOT NULL
        AND (has_table_privilege(app, 'public.reminder_opt_outs', 'SELECT,INSERT,UPDATE,DELETE,TRUNCATE')
             OR has_table_privilege(app, 'public.reminder_links', 'SELECT,INSERT,UPDATE,DELETE,TRUNCATE')) THEN

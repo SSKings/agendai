@@ -81,9 +81,7 @@ class AccountNotices {
 
     /** IPv4 sem o último número (a.b.c.x); IPv6 pelo /64 — a rede, não o aparelho. */
     static String network(String ip) {
-        String source = com.sskings.agendai.common.ClientSource.of(ip);
-        if (source.contains(":")) return source;
-        int dot = source.lastIndexOf('.');
-        return dot < 0 ? "desconhecida" : source.substring(0, dot) + ".x";
+        String net = com.sskings.agendai.common.ClientSource.network(ip);
+        return net == null ? "desconhecida" : net;
     }
 }

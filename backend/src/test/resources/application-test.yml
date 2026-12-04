@@ -29,6 +29,8 @@ agendai:
     every: PT1H
   reminders:
     every: PT1H                  # os testes chamam o job direto
+  audit:
+    every: PT1H                  # idem (retenção da auditoria)
   jwt:
     secret: test-secret-only-for-tests-0123456789-abcdefghijklmnopqrstuvwxyz
   refresh:

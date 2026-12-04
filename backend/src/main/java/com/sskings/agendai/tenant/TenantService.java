@@ -24,6 +24,7 @@ public class TenantService {
     private final MembershipRepository memberships;
     private final TenantAccess access;
     private final SlugAliasRepository aliases;
+    private final com.sskings.agendai.db.Audit audit;
     private final DbSession db;
     private final Clock clock;
 
@@ -97,8 +98,12 @@ public class TenantService {
         if (phone != null && (phone.length() < 10 || phone.length() > 13)) throw ApiException.badRequest(INVALID_PHONE);
         String address = in.address() == null || in.address().isBlank() ? null : com.sskings.agendai.common.Texts.clean(in.address());
         Tenant t = tenants.findById(tenantId).orElseThrow();
-        if (!in.slug().equals(t.getSlug())) moveSlug(t, in.slug());
+        if (!in.slug().equals(t.getSlug())) {
+            moveSlug(t, in.slug());
+            audit.record("tenant.slug_changed", tenantId, tenantId);
+        }
         t.changeProfile(com.sskings.agendai.common.Texts.clean(in.name()), in.slug(), in.timeZone(), phone, address);
+        audit.record("tenant.profile_changed", tenantId, tenantId);
         return profileOf(t);
     }
 
@@ -111,6 +116,13 @@ public class TenantService {
             if (aliases.countByTenantId(t.getId()) >= MAX_OLD_SLUGS) throw ApiException.conflict(SLUG_LIMIT);
         }
         aliases.save(new SlugAlias(t.getSlug(), t.getId(), clock.instant()));
+    }
+
+    /** Log de auditoria do estabelecimento (3.5f): só o dono; as 100 ações mais recentes. */
+    @Transactional(readOnly = true)
+    public List<AuditEntryView> audit(UUID tenantId) {
+        access.ownerReading(tenantId);
+        return audit.recent(100).stream().map(AuditEntryView::of).toList();
     }
 
     private static Profile profileOf(Tenant t) {
@@ -128,6 +140,7 @@ public class TenantService {
         access.owner(tenantId);
         if (p.minNoticeMinutes() % 5 != 0) throw ApiException.badRequest(FIVE_MINUTE_STEPS);
         tenants.findById(tenantId).orElseThrow().changePolicy(p.minNoticeMinutes(), p.cancelUntilHours(), p.bookingWindowDays());
+        audit.record("tenant.policy_changed", tenantId, tenantId);
         return p;
     }
 
@@ -171,7 +184,10 @@ public class TenantService {
     public void removeProfessional(UUID tenantId, UUID userId) {
         memberships.findById(new Membership.Key(tenantId, userId))
                 .filter(m -> m.getRole() == Role.PROFESSIONAL)
-                .ifPresent(memberships::delete);
+                .ifPresent(m -> {
+                    memberships.delete(m);
+                    audit.record("team.member_removed", tenantId, userId);
+                });
         memberships.flush();   // a FK de professionals.user_id (ON DELETE SET NULL) age já, dentro da transação
     }
 

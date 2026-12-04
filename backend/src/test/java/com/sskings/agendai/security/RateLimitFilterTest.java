@@ -47,6 +47,10 @@ class RateLimitFilterTest {
         assertThat(RateLimitFilter.limited("POST", "/api/me/email")).as("troca de e-mail confere a senha atual").isTrue();
         assertThat(RateLimitFilter.limited("PUT", "/api/me/email")).isFalse();
         assertThat(RateLimitFilter.limited("GET", "/api/me/export")).as("exportar tem orçamento próprio").isFalse();
+        assertThat(RateLimitFilter.limited("POST", "/api/tenants/t1/closure")).as("encerrar confere a senha").isTrue();
+        assertThat(RateLimitFilter.limited("DELETE", "/api/tenants/t1/closure")).isFalse();
+        assertThat(RateLimitFilter.limited("POST", "/api/tenants/t1/services")).isFalse();
+        assertThat(RateLimitFilter.limited("POST", "/api/tenants/t1/x/closure")).as("só a rota exata").isFalse();
         assertThat(RateLimitFilter.export("GET", "/api/me/export")).as("exportações: respostas grandes").isTrue();
         assertThat(RateLimitFilter.export("GET", "/api/tenants/t1/export")).isTrue();
         assertThat(RateLimitFilter.export("GET", "/api/tenants/t1/customers/c1/export")).isTrue();

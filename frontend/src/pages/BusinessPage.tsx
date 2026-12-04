@@ -3,10 +3,11 @@ import { profiles } from '../api/policy'
 import type { TenantProfile } from '../api/types'
 import { useAuth } from '../auth/AuthContext'
 import { ExportData } from '../components/ExportData'
-import { Alert, Field, Submit } from '../components/fields'
+import { Alert, Button, Field, Submit } from '../components/fields'
 import { useLoad } from '../components/useLoad'
 import { useSubmit } from '../components/useSubmit'
 import { useTenant } from './TenantLayout'
+import { BRASILIA_DATE } from '../lib/dates'
 
 /** Cadastro do estabelecimento (3.5e2): nome, link da página pública, fuso e contato. Só o dono altera. */
 export function BusinessPage() {
@@ -27,6 +28,7 @@ export function BusinessPage() {
           <ExportData label="Exportar tudo" filename={`agendai-${data.slug}.json`} load={() => profiles.exportAll(tenant.id)} />
         </div>
       )}
+      {owner && <Closure tenantId={tenant.id} closingAt={tenant.closingAt ?? null} />}
     </div>
   )
 }
@@ -84,4 +86,56 @@ const ZONES = ['America/Noronha', 'America/Belem', 'America/Fortaleza', 'America
 /** Os opcionais ausentes viram campo vazio no formulário. */
 function editable(t: TenantProfile) {
   return { ...t, contactPhone: t.contactPhone ?? '', address: t.address ?? '' }
+}
+
+/**
+ * Encerrar o estabelecimento (3.5g2b): pede a senha; a página sai do ar já e tudo é apagado depois de 30 dias — até lá,
+ * qualquer dono desiste. Exporte antes.
+ */
+function Closure({ tenantId, closingAt }: { tenantId: string; closingAt: string | null }) {
+  const { reload } = useAuth()
+  const [password, setPassword] = useState('')
+  const [open, setOpen] = useState(false)
+  const close = useSubmit(async () => {
+    await profiles.close(tenantId, password)
+    setPassword('')
+    setOpen(false)
+    await reload()
+  }, 'Não foi possível pedir o encerramento.')
+  const reopen = useSubmit(async () => {
+    await profiles.reopen(tenantId)
+    await reload()
+  }, 'Não foi possível desistir do encerramento.')
+  return (
+    <div className="max-w-md space-y-3 rounded-xl bg-white p-4 ring-1 ring-red-200">
+      <h2 className="text-lg font-semibold text-slate-900">Encerrar o estabelecimento</h2>
+      {closingAt ? (
+        <form onSubmit={reopen.onSubmit} className="space-y-3">
+          <p className="text-sm text-slate-600">
+            Encerramento pedido: tudo será apagado em {BRASILIA_DATE.format(new Date(closingAt))}. Exporte os dados antes.
+          </p>
+          {reopen.error && <Alert>{reopen.error}</Alert>}
+          <div className="w-56"><Submit busy={reopen.busy}>Desistir do encerramento</Submit></div>
+        </form>
+      ) : !open ? (
+        <>
+          <p className="text-sm text-slate-600">
+            A página de agendamento sai do ar na hora; depois de 30 dias, equipe, serviços, agenda, clientes e agendamentos
+            são apagados de vez. Até lá, dá para desistir. Cancele antes os agendamentos por acontecer.
+          </p>
+          <Button onClick={() => setOpen(true)}>Encerrar…</Button>
+        </>
+      ) : (
+        <form onSubmit={close.onSubmit} className="space-y-3">
+          <Field label="Sua senha" type="password" autoComplete="current-password" required maxLength={200} value={password}
+            onChange={(e) => setPassword(e.target.value)} />
+          {close.error && <Alert>{close.error}</Alert>}
+          <div className="flex gap-2">
+            <div className="w-56"><Submit busy={close.busy}>Encerrar o estabelecimento</Submit></div>
+            <Button onClick={() => setOpen(false)}>Voltar</Button>
+          </div>
+        </form>
+      )}
+    </div>
+  )
 }

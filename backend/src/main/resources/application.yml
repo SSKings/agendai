@@ -155,6 +155,8 @@ agendai:
     max-batches: 20
   audit:
     every: PT6H                  # retenção do log de auditoria (AuditRetention), uma instância por vez
+  closing:
+    every: PT1H                  # apaga os estabelecimentos que passaram da carência do encerramento (ClosedTenantsPurge)
   redrive:
     max: 1000                    # comando avulso de reenvio da fila de falhas (docs/operacao.md)
   max-request-bytes: 65536       # a API só recebe JSON pequeno

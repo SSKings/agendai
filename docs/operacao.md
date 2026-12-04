@@ -129,6 +129,14 @@ O dono exporta o estabelecimento inteiro e cada conta exporta a própria (JSON, 
 agendamentos, montado na memória da API — uns 10–15 MB no teto). Limite por IP: `EXPORT_RATE_LIMIT_PER_MINUTE`
 (padrão 10), separado do login. Cada exportação fica no log de auditoria (`tenant.exported`, `account.exported`).
 
+## Encerramento de estabelecimento (3.5g2b)
+
+O dono pede o encerramento (com a senha); 30 dias depois, o worker (`ClosedTenantsPurge`, `agendai.closing.every`,
+padrão de hora em hora, até 100 por passada) apaga tudo do estabelecimento. Para conferir os que estão na fila:
+`SELECT id, closing_at FROM tenants WHERE closing_at IS NOT NULL ORDER BY closing_at` (como dono das tabelas). Cada
+apagamento deixa a linha `tenant.purged` (alvo = id) no log de auditoria; os links ficam em `retired_slugs`. Cópias de
+segurança antigas ainda têm os dados até vencerem.
+
 ## Auditoria
 
 O log de ações sensíveis (`audit_log`, 3.5f) guarda só ids, o código da ação e a rede truncada; o dono de cada

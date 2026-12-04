@@ -40,3 +40,6 @@ export function formatDay(date: string): string {
 
 /** Data local de um instante com deslocamento ("2026-11-30T23:00:00-03:00" → "2026-11-30"). */
 export const dayOf = (offsetDateTime: string) => offsetDateTime.slice(0, 10)
+
+/** Data por extenso no horário de Brasília (o mesmo dos e-mails da conta): "30 de dezembro de 2026". */
+export const BRASILIA_DATE = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'long', timeZone: 'America/Sao_Paulo' })

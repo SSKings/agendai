@@ -27,8 +27,63 @@ public class TenantService {
     private final com.sskings.agendai.db.Audit audit;
     private final DbSession db;
     private final Clock clock;
+    private final UpcomingBookings upcoming;
 
-    public record TenantView(UUID id, String name, String slug, String timeZone, Role role) {}
+    /** {@code closingAt}: encerramento pedido — quando o estabelecimento será apagado (3.5g2b); nulo = aberto. */
+    public record TenantView(UUID id, String name, String slug, String timeZone, Role role,
+                             @io.swagger.v3.oas.annotations.media.Schema(nullable = true) java.time.Instant closingAt) {}
+
+    /** Carência entre pedir o encerramento e apagar: dá para desistir e exportar os dados. */
+    public static final java.time.Duration CLOSING_GRACE = java.time.Duration.ofDays(30);
+    static final String CLOSING = "Business is closing";
+    static final String UPCOMING = "Business has upcoming bookings";
+
+    /**
+     * Pode encerrar? Só o dono (403), não já encerrando (409), sem agendamento por acontecer (409 — cancele antes, o
+     * que avisa os clientes). Pega a trava exclusiva do estabelecimento: quem está agendando termina antes e conta, e
+     * nada muda até o fim da transação — {@link #scheduleClosure} vem depois, na mesma.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void requireClosable(UUID tenantId) {
+        access.owner(tenantId);
+        if (tenants.findById(tenantId).orElseThrow().getClosingAt() != null) throw ApiException.conflict(CLOSING);
+        if (upcoming.any(tenantId, clock.instant())) throw ApiException.conflict(UPCOMING);
+    }
+
+    /**
+     * Marca o encerramento (depois de {@link #requireClosable} e da senha, na mesma transação): a página sai do ar já e
+     * o estabelecimento é apagado depois da carência. Devolve quando.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public java.time.Instant scheduleClosure(UUID tenantId) {
+        access.owner(tenantId);   // de novo (reentrante): sem dono, nada marca o encerramento, venha de onde vier
+        Tenant t = tenants.findById(tenantId).orElseThrow();
+        t.closeAt(clock.instant().plus(CLOSING_GRACE));
+        audit.record("tenant.closure_requested", tenantId, tenantId);
+        return t.getClosingAt();
+    }
+
+    /** Desiste do encerramento (só o dono). Aberto: nada muda (false). */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public boolean cancelClosure(UUID tenantId) {
+        access.owner(tenantId);
+        Tenant t = tenants.findById(tenantId).orElseThrow();
+        if (t.getClosingAt() == null) return false;
+        t.closeAt(null);
+        audit.record("tenant.closure_cancelled", tenantId, tenantId);
+        return true;
+    }
+
+    /**
+     * Para quem vai agendar, dentro de uma transação que já passou por um guard: encerrando → 409. Pega a trava
+     * compartilhada do estabelecimento antes de olhar — um encerramento simultâneo ou espera este agendamento (e o vê)
+     * ou termina antes (e este o vê).
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void requireOpen(UUID tenantId) {
+        db.shareTenant(tenantId);
+        if (tenants.closingAtOf(tenantId).isPresent()) throw ApiException.conflict(CLOSING);
+    }
 
     /** Política do estabelecimento para o cliente (a página pública e o link pessoal seguem; o painel, não). */
     public record Policy(
@@ -167,7 +222,7 @@ public class TenantService {
     public TenantView get(UUID id) {
         Membership m = access.member(id);
         Tenant t = tenants.findById(id).orElseThrow();
-        return new TenantView(t.getId(), t.getName(), t.getSlug(), t.getTimeZone(), m.getRole());
+        return new TenantView(t.getId(), t.getName(), t.getSlug(), t.getTimeZone(), m.getRole(), t.getClosingAt());
     }
 
     /**
@@ -187,7 +242,7 @@ public class TenantService {
     public TenantView createOwn(User owner, String name) {
         if (memberships.ownsAny(owner.getId())) throw ApiException.conflict("Already owns a business");
         Tenant t = createFor(owner, name);
-        return new TenantView(t.getId(), t.getName(), t.getSlug(), t.getTimeZone(), Role.OWNER);
+        return new TenantView(t.getId(), t.getName(), t.getSlug(), t.getTimeZone(), Role.OWNER, null);
     }
 
     /** Os estabelecimentos de quem está logado (o RLS já restringe às participações dele). */

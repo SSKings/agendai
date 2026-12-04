@@ -16,6 +16,10 @@ public interface TenantRepository extends JpaRepository<Tenant, UUID> {
     @Query(value = "SELECT tenant_by_slug(:slug)", nativeQuery = true)
     java.util.Optional<UUID> idBySlug(@Param("slug") String slug);
 
+    /** Do banco, não do cache da sessão: depois da trava, vale o que foi gravado por último. */
+    @Query("select t.closingAt from Tenant t where t.id = :id")
+    java.util.Optional<java.time.Instant> closingAtOf(@Param("id") UUID id);
+
     @Query("select t.timeZone from Tenant t where t.id = :id")
     java.util.Optional<String> timeZoneOf(@Param("id") UUID id);
 }

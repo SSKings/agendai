@@ -187,6 +187,15 @@ public class AuthService {
         return user;
     }
 
+    /**
+     * Como {@link #checkCurrentPassword}, numa transação só dela (que guarda a falha mesmo que quem chamou desfaça a
+     * sua): para ações de outros módulos que confirmam a senha depois das próprias checagens (encerrar, 3.5g2b).
+     */
+    @Transactional(propagation = Propagation.REQUIRES_NEW, noRollbackFor = ApiException.class)
+    public void confirmPassword(UUID userId, String password) {
+        checkCurrentPassword(userId, password);
+    }
+
     /** Usuário gerenciado nesta transação. Some só numa corrida (apagado depois de o filtro validar o token): 401. */
     private User reload(UUID id) {
         return users.findById(id).orElseThrow(() -> ApiException.unauthorized("Authentication required"));

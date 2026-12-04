@@ -78,6 +78,7 @@ public class BookingService {
         CatalogService.Actor actor = catalog.actor(tenantId, access.member(tenantId));
         CatalogService.Offer offer = catalog.offer(tenantId, r.professionalId(), r.serviceId());
         actor.requireFor(r.professionalId());          // profissional da equipe: só na própria agenda
+        tenants.requireOpen(tenantId);                 // encerrando (3.5g2b): nada de agendamento novo
         ZoneId zone = tenants.zoneOf(tenantId);
         Instant now = clock.instant();
         Slot slot = slot(tenantId, r.professionalId(), offer, r.start(), zone, now, BookingSource.PANEL);
@@ -161,6 +162,7 @@ public class BookingService {
     @Transactional(propagation = Propagation.MANDATORY)
     public PendingBooking createPending(UUID tenantId, UUID professionalId, UUID serviceId, LocalDateTime local, CustomerInput c) {
         CatalogService.Offer offer = catalog.offer(tenantId, professionalId, serviceId);
+        tenants.requireOpen(tenantId);   // a página já some ao encerrar; isto fecha a corrida com o pedido
         ZoneId zone = tenants.zoneOf(tenantId);
         Instant now = clock.instant();
         Slot slot = slot(tenantId, professionalId, offer, local, zone, now, BookingSource.PUBLIC);

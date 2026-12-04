@@ -47,7 +47,12 @@ hora que deixam a cadeira vazia.
 - **Profissionais:** quem faz quais serviços; convite por link de uso único (72 h) para entrar na equipe: quem aceita,
   com a própria conta, vira profissional do estabelecimento vinculado àquele profissional. O profissional da equipe vê
   e mexe só na própria agenda (agendamentos, status, folgas e almoço); expediente, catálogo, feriados e convites são do
-  dono, que também tira da equipe quem saiu (o profissional e os agendamentos ficam; o acesso, não). Limitação atual:
+  dono, que também tira da equipe quem saiu (o profissional e os agendamentos ficam; o acesso, não). Qualquer um sai
+  sozinho da equipe ("Sua participação", na tela da equipe). **Mais de um dono:** o dono torna dona a conta de um
+  profissional da equipe; para passar o negócio adiante, torna o outro dono e depois sai ou deixa de ser dono
+  (continua como profissional). O estabelecimento sempre tem pelo menos um dono (o último não sai nem deixa de ser
+  dono), e um dono não tira nem rebaixa o outro. Limitação: a lista da equipe só marca como dono quem está vinculado
+  a um profissional (um dono sem agenda própria não aparece nela). Limitação atual:
   quem não tem conta cria uma pelo cadastro, que também cria um estabelecimento próprio (cadastro só de profissional
   fica para depois).
 - Limites por estabelecimento: até 100 serviços e 50 profissionais (cobre com folga o público-alvo; evita listas sem

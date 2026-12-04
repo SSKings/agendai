@@ -38,6 +38,13 @@ public class InviteController {
         invites.removeAccount(tenantId, professionalId);
     }
 
+    /** Torna dona também a conta vinculada ao profissional (segundo dono; transferir a propriedade). */
+    @PostMapping("/api/tenants/{tenantId}/professionals/{professionalId}/owner")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void makeOwner(@PathVariable UUID tenantId, @PathVariable UUID professionalId) {
+        invites.makeOwner(tenantId, professionalId);
+    }
+
     /** O código vai no corpo (nunca na URL): não fica em log de acesso nem em histórico do navegador. */
     @PostMapping("/api/invites/accept")
     public AcceptedView accept(@RequestBody AcceptRequest body) {

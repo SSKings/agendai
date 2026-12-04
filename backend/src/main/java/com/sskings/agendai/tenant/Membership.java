@@ -40,6 +40,11 @@ public class Membership {
         this.joinedAt = joinedAt;
     }
 
+    /** Dono ↔ profissional (3.5g1): só pela {@link Team}, que garante que sobra um dono. */
+    void changeRole(Role role) {
+        this.role = role;
+    }
+
     public UUID getTenantId() {
         return id.tenantId();
     }

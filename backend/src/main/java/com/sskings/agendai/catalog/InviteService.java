@@ -4,6 +4,7 @@ import com.sskings.agendai.common.ApiException;
 import com.sskings.agendai.common.Tokens;
 import com.sskings.agendai.security.CurrentUser;
 import com.sskings.agendai.tenant.TenantAccess;
+import com.sskings.agendai.tenant.Team;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -39,9 +40,9 @@ public class InviteService {
     private final TenantAccess access;
     private final ProfessionalRepository professionals;
     private final InviteRepository invites;
-    private final com.sskings.agendai.tenant.TenantService tenants;
     private final Clock clock;
     private final com.sskings.agendai.db.Audit audit;
+    private final Team team;
 
     @Transactional
     public InviteView create(UUID tenantId, UUID professionalId) {
@@ -76,8 +77,21 @@ public class InviteService {
         Professional p = professionals.findByIdAndTenantId(professionalId, tenantId)
                 .orElseThrow(() -> ApiException.notFound("Professional not found"));
         if (p.getUserId() == null) throw ApiException.notFound(NO_ACCOUNT);
-        tenants.removeProfessional(tenantId, p.getUserId());
+        team.remove(tenantId, p.getUserId());
         invites.revokeActive(tenantId, professionalId, clock.instant());
+    }
+
+    /**
+     * Segundo dono (3.5g1): a conta vinculada ao profissional passa a ser dona também — o caminho para transferir a
+     * propriedade (depois, o dono antigo sai ou deixa de ser dono). Sem conta vinculada → 404.
+     */
+    @Transactional
+    public void makeOwner(UUID tenantId, UUID professionalId) {
+        access.owner(tenantId);
+        Professional p = professionals.findByIdAndTenantId(professionalId, tenantId)
+                .orElseThrow(() -> ApiException.notFound("Professional not found"));
+        if (p.getUserId() == null) throw ApiException.notFound(NO_ACCOUNT);
+        team.promote(tenantId, p.getUserId());
     }
 
     /** Qualquer conta logada aceita. Código malformado, desconhecido, usado, revogado ou vencido: a mesma resposta. */

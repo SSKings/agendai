@@ -43,5 +43,6 @@ public final class CatalogDtos {
     }
 
     /** {@code hasAccount}: aceitou o convite (tem login); {@code self}: é quem está fazendo a requisição. */
-    public record ProfessionalView(UUID id, String name, boolean active, List<UUID> serviceIds, boolean hasAccount, boolean self) {}
+    public record ProfessionalView(UUID id, String name, boolean active, List<UUID> serviceIds, boolean hasAccount, boolean self,
+                                   /** A conta vinculada também é dona do estabelecimento (3.5g1). */ boolean owner) {}
 }

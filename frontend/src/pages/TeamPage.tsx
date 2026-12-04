@@ -1,8 +1,10 @@
 import { useCallback, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { catalog } from '../api/catalog'
 import { invites } from '../api/invites'
 import type { InviteView, ProfessionalView, ServiceView } from '../api/types'
 import { Alert, Button, Check, Field, Submit } from '../components/fields'
+import { useAuth } from '../auth/AuthContext'
 import { useLoad } from '../components/useLoad'
 import { useSubmit } from '../components/useSubmit'
 import { messageOf } from '../lib/errors'
@@ -47,17 +49,24 @@ export function TeamPage() {
               <p className="font-medium text-slate-900">
                 {p.name} {!p.active && <span className="ml-2 rounded bg-slate-100 px-1.5 text-xs text-slate-500">inativo</span>}
                 {p.hasAccount && <span className="ml-2 rounded bg-emerald-50 px-1.5 text-xs text-emerald-700">{p.self ? 'você' : 'com conta'}</span>}
+                {p.owner && <span className="ml-2 rounded bg-indigo-50 px-1.5 text-xs text-indigo-700">dono</span>}
               </p>
               <p className="text-sm text-slate-500">
                 {servicesOf(p, serviceName)}
               </p>
               {owner && !p.hasAccount && <InvitePanel tenantId={tenant.id} professional={p} />}
-              {owner && p.hasAccount && <RemoveAccount tenantId={tenant.id} professional={p} onDone={reload} />}
+              {owner && p.hasAccount && !p.owner && (
+                <div className="flex flex-wrap gap-x-4">
+                  <RemoveAccount tenantId={tenant.id} professional={p} onDone={reload} />
+                  <MakeOwner tenantId={tenant.id} professional={p} onDone={reload} />
+                </div>
+              )}
             </div>
             {owner && <Button aria-label={`Editar ${p.name}`} onClick={() => setEditing(p)}>Editar</Button>}
           </li>
         ))}
       </ul>
+      <MyMembership tenantId={tenant.id} owner={owner} />
     </div>
   )
 }
@@ -160,29 +169,91 @@ function InvitePanel({ tenantId, professional }: { tenantId: string; professiona
 
 /** Quem saiu do estabelecimento perde o acesso; o profissional (e os agendamentos dele) continuam no cadastro. */
 function RemoveAccount({ tenantId, professional, onDone }: { tenantId: string; professional: ProfessionalView; onDone: () => Promise<void> }) {
+  return (
+    <Confirmed label="Remover da equipe" ariaLabel={`Remover ${professional.name} da equipe`} failure="Não foi possível remover o acesso."
+      warning={`${professional.name} perde o acesso ao estabelecimento.`}
+      action={async () => {
+        await invites.removeAccount(tenantId, professional.id)
+        await onDone()
+      }} />
+  )
+}
+
+/** Confirmação em dois passos para as ações da equipe: o botão abre o aviso; "Confirmar" executa. */
+function Confirmed({ label, ariaLabel, warning, failure, action }: {
+  label: string
+  ariaLabel?: string
+  warning: string
+  failure: string
+  action: () => Promise<void>
+}) {
   const [confirming, setConfirming] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const remove = async () => {
+  const run = async () => {
     try {
       setError(null)
-      await invites.removeAccount(tenantId, professional.id)
-      await onDone()
+      await action()
     } catch (err) {
-      setError(messageOf(err, 'Não foi possível remover o acesso.'))
+      setError(messageOf(err, failure))
     }
   }
   return (
     <div className="mt-2 space-y-2">
       {!confirming ? (
-        <Button aria-label={`Remover ${professional.name} da equipe`} onClick={() => setConfirming(true)}>Remover da equipe</Button>
+        <Button aria-label={ariaLabel ?? label} onClick={() => setConfirming(true)}>{label}</Button>
       ) : (
         <div className="flex flex-wrap items-center gap-2 text-sm text-slate-600">
-          {professional.name} perde o acesso ao estabelecimento.
-          <Button onClick={() => void remove()}>Confirmar</Button>
+          {warning}
+          <Button onClick={() => void run()}>Confirmar</Button>
           <Button onClick={() => setConfirming(false)}>Voltar</Button>
         </div>
       )}
       {error && <Alert>{error}</Alert>}
     </div>
+  )
+}
+
+/** Segundo dono: o caminho para transferir a propriedade (depois, quem era dono sai ou deixa de ser dono). */
+function MakeOwner({ tenantId, professional, onDone }: { tenantId: string; professional: ProfessionalView; onDone: () => Promise<void> }) {
+  return (
+    <Confirmed label="Tornar dono" ariaLabel={`Tornar ${professional.name} dono`} failure="Não foi possível tornar dono."
+      warning={`${professional.name} passa a mandar no estabelecimento como você: equipe, clientes, link e política.`}
+      action={async () => {
+        await invites.makeOwner(tenantId, professional.id)
+        await onDone()
+      }} />
+  )
+}
+
+/** A participação de quem está logado: sair do estabelecimento ou, se dono, deixar de ser dono (havendo outro). */
+function MyMembership({ tenantId, owner }: { tenantId: string; owner: boolean }) {
+  const { reload } = useAuth()
+  const navigate = useNavigate()
+  return (
+    <section aria-label="Sua participação" className="space-y-1 rounded-xl bg-white p-4 ring-1 ring-slate-200">
+      <h3 className="font-semibold text-slate-900">Sua participação</h3>
+      {owner && (
+        <p className="text-sm text-slate-500">
+          Para passar o estabelecimento a outra pessoa: torne-a dona acima e depois saia ou deixe de ser dono.
+        </p>
+      )}
+      <div className="flex flex-wrap gap-x-4">
+        {owner && (
+          <Confirmed label="Deixar de ser dono" failure="Não foi possível deixar de ser dono."
+            warning="Você continua na equipe como profissional, sem os poderes de dono."
+            action={async () => {
+              await invites.stepDown(tenantId)
+              await reload()
+            }} />
+        )}
+        <Confirmed label="Sair do estabelecimento" failure="Não foi possível sair do estabelecimento."
+          warning="Você perde o acesso a este estabelecimento. Os agendamentos continuam com ele."
+          action={async () => {
+            await invites.leave(tenantId)
+            navigate('/')
+            await reload().catch(() => undefined)   // já saiu: uma falha ao recarregar a lista não vira "não saiu"
+          }} />
+      </div>
+    </section>
   )
 }

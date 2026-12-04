@@ -74,6 +74,8 @@ const MESSAGES: Record<string, string> = {
   'Professional is inactive': 'Ative o profissional antes de convidar.',
   'Invalid or expired link': 'Link inválido, já usado ou vencido. Peça outro: em "Esqueci a senha" (redefinir) ou cadastrando-se de novo (confirmar).',
   'Professional has no linked account': 'Esse profissional não tem conta vinculada.',
+  'Business needs another owner first': 'O estabelecimento precisa de outro dono antes: torne alguém da equipe dono primeiro.',
+  'Account is an owner of this business': 'Essa conta é dona do estabelecimento: só ela pode sair ou deixar de ser dona.',
 }
 
 export const GENERIC_ERROR = 'Algo deu errado. Tente de novo.'

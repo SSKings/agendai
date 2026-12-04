@@ -9,7 +9,7 @@ desempenho da fase medidas. Nenhuma fase começa antes de a anterior estar merge
 | 1 — Agenda | Serviços, profissionais, expediente, horários livres, agendamento sem conflito | concluída (PRs #6–#10) |
 | 2 — Agendamento público | Link público, reserva temporária, confirmação por código, cancelar/remarcar | concluída (PRs #11–#14) |
 | 3 — Eventos e notificações | Outbox, RabbitMQ, worker, lembretes | em andamento: 3a a 3d1 concluídas (PRs #15, #16, #18, #21, #25, #26); falta 3d2 WhatsApp (espera as credenciais da API oficial) |
-| 3.5 — Conta e acesso | Recuperar senha, confirmar e-mail, avisos e limites da conta, editar conta e estabelecimento, RLS por papel, auditoria, ciclo de vida, sessões por aparelho, TOTP, termos | em andamento: 3.5a a 3.5g2 concluídas (PRs #27–#37: 3.5g2a exportar #35, 3.5g2b encerrar #36, 3.5g2c excluir a conta #37); backups cifrados (ADR-019) em PR; falta 3.5g3, 3.5h e 3.5i |
+| 3.5 — Conta e acesso | Recuperar senha, confirmar e-mail, avisos e limites da conta, editar conta e estabelecimento, RLS por papel, auditoria, ciclo de vida, sessões por aparelho, TOTP, termos | em andamento: 3.5a a 3.5g3 concluídas (PRs #27–#37 e #39: 3.5g2a exportar #35, 3.5g2b encerrar #36, 3.5g2c excluir a conta #37, 3.5g3 cadastro só de profissional #39); backups cifrados (ADR-019, PR #38); falta 3.5h e 3.5i |
 | 4 — Lista de espera e indicadores | Oferta de vaga, política de cancelamento, faltas, painel | |
 | 5 — Nuvem | Terraform na AWS, deploy contínuo, demo pública | |
 
@@ -113,7 +113,7 @@ espera as credenciais da API oficial. Em PRs pequenos, nesta ordem:
   **3.5g2a** exportar os dados da conta e do estabelecimento; **3.5g2b** encerrar o estabelecimento (carência de 30
   dias, página fora do ar, apagado por job); **3.5g2c** excluir a conta (com a senha; única dona só depois de passar a propriedade ou pedir o
   encerramento);
-  **3.5g3** cadastro só de profissional (convite sem criar estabelecimento) — em PR.
+  **3.5g3** cadastro só de profissional (convite sem criar estabelecimento).
 - **3.5h** Sessões por aparelho com revogação seletiva; TOTP opcional com códigos de recuperação; limpeza de refresh
   tokens, tokens de conta, convites e bloqueios antigos; teste de que o log não leva dado pessoal.
 - **3.5i** Termos de uso e política de privacidade, aceite versionado no cadastro, papel de operador do Agendaí, canal

@@ -180,6 +180,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/me/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["export_2"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/me/name": {
         parameters: {
             query?: never;
@@ -444,6 +460,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["audit"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tenants/{id}/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["export_1"];
         put?: never;
         post?: never;
         delete?: never;
@@ -767,6 +799,15 @@ export interface components {
             /** Format: uuid */
             tenantId: string;
         };
+        AccountExportView: {
+            account: components["schemas"]["ExportedAccount"];
+            businesses: components["schemas"]["TenantView"][];
+            devices: components["schemas"]["ExportedDevice"][];
+            /** Format: date-time */
+            exportedAt: string;
+            /** Format: int32 */
+            formatVersion: number;
+        };
         AgendaView: {
             bookings: components["schemas"]["BookingView"][];
             truncated: boolean;
@@ -826,6 +867,45 @@ export interface components {
             start: string;
             /** @enum {string} */
             status: "PENDING" | "CONFIRMED" | "COMPLETED" | "NO_SHOW" | "CANCELLED" | "EXPIRED";
+        };
+        BusinessBooking: {
+            contactEmail?: string | null;
+            contactName?: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: uuid */
+            customerId: string;
+            /** Format: date-time */
+            end: string;
+            /** Format: uuid */
+            id: string;
+            note?: string | null;
+            /** Format: int32 */
+            priceCents: number;
+            /** Format: uuid */
+            professionalId: string;
+            /** Format: uuid */
+            serviceId: string;
+            /** @enum {string} */
+            source: "PANEL" | "PUBLIC";
+            /** Format: date-time */
+            start: string;
+            /** @enum {string} */
+            status: "PENDING" | "CONFIRMED" | "COMPLETED" | "NO_SHOW" | "CANCELLED" | "EXPIRED";
+        };
+        BusinessExportView: {
+            bookings: components["schemas"]["BusinessBooking"][];
+            bookingsTruncated: boolean;
+            business: components["schemas"]["Profile"];
+            customers: components["schemas"]["ExportedCustomer"][];
+            customersTruncated: boolean;
+            /** Format: date-time */
+            exportedAt: string;
+            /** Format: int32 */
+            formatVersion: number;
+            policy: components["schemas"]["Policy"];
+            professionals: components["schemas"]["ExportedProfessional"][];
+            services: components["schemas"]["ServiceView"][];
         };
         BusinessView: {
             address?: string | null;
@@ -891,6 +971,16 @@ export interface components {
             phone?: string | null;
             registeredName: string;
         };
+        ExportedAccount: {
+            /** Format: date-time */
+            createdAt: string;
+            email: string;
+            /** Format: date-time */
+            emailVerifiedAt: string;
+            /** Format: uuid */
+            id: string;
+            name: string;
+        };
         ExportedBooking: {
             contactEmail?: string | null;
             contactName?: string | null;
@@ -921,6 +1011,20 @@ export interface components {
             id: string;
             name: string;
             phone?: string | null;
+        };
+        ExportedDevice: {
+            /** Format: date-time */
+            firstSeen: string;
+            /** Format: date-time */
+            lastSeen: string;
+        };
+        ExportedProfessional: {
+            active: boolean;
+            /** Format: uuid */
+            id: string;
+            name: string;
+            serviceIds: string[];
+            workingHours: components["schemas"]["WorkingInterval"][];
         };
         ForgotPasswordRequest: {
             /** Format: email */
@@ -1392,6 +1496,26 @@ export interface operations {
             };
         };
     };
+    export_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AccountExportView"];
+                };
+            };
+        };
+    };
     changeName: {
         parameters: {
             query?: never;
@@ -1805,6 +1929,28 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["AuditEntryView"][];
+                };
+            };
+        };
+    };
+    export_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["BusinessExportView"];
                 };
             };
         };

@@ -9,6 +9,7 @@ import { messageOf } from '../lib/errors'
 import { addDays, dayOf, formatDay, timeOf, todayIn } from '../lib/dates'
 import { ProfessionalPicker } from './ProfessionalPicker'
 import { useTenant } from './TenantLayout'
+import { saveJson } from '../lib/download'
 
 const STATUS: Record<BookingStatus, string> = {
   PENDING: 'Aguardando o código do cliente',
@@ -52,13 +53,7 @@ export function AgendaPage() {
   const exportData = async (b: BookingView) => {
     try {
       setActionError(null)
-      const data = await customers.exportData(tenant.id, b.customer.id)
-      const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }))
-      const a = document.createElement('a')
-      a.href = url
-      a.download = `dados-cliente-${b.customer.id}.json`
-      a.click()
-      URL.revokeObjectURL(url)
+      saveJson(`dados-cliente-${b.customer.id}.json`, await customers.exportData(tenant.id, b.customer.id))
     } catch (err) {
       setActionError(messageOf(err, 'Não foi possível exportar os dados.'))
     }

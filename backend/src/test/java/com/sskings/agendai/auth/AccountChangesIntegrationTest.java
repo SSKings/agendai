@@ -41,6 +41,32 @@ class AccountChangesIntegrationTest extends IntegrationTest {
     }
 
     @Test
+    @DisplayName("Exportar a própria conta (3.5g2a): cadastro, estabelecimentos e datas dos aparelhos; nada de senha, hash ou contadores")
+    void exportAccount() throws Exception {
+        Session ana = register();
+        MockHttpServletResponse r = call(get("/api/me/export"), ana.token(), null);
+        assertThat(r.getStatus()).as(r.getContentAsString()).isEqualTo(200);
+        var e = body(r);
+        assertThat(e.get("exportedAt").asString()).isNotBlank();
+        assertThat(e.get("formatVersion").asInt()).isEqualTo(1);
+        assertThat(e.get("account").get("id").asString()).isEqualTo(ana.userId());
+        assertThat(e.get("account").get("email").asString()).isEqualTo(ana.email());
+        assertThat(e.get("account").get("name").asString()).isEqualTo("Ana Souza");
+        assertThat(e.get("account").get("createdAt").asString()).isNotBlank();
+        assertThat(e.get("account").get("emailVerifiedAt").asString()).isNotBlank();
+        assertThat(e.get("businesses").get(0).get("id").asString()).isEqualTo(ana.tenantId());
+        assertThat(e.get("businesses").get(0).get("role").asString()).isEqualTo("OWNER");
+        assertThat(e.get("devices")).hasSize(1);
+        assertThat(e.get("devices").get(0).get("firstSeen").asString()).isNotBlank();
+        assertThat(e.get("devices").get(0).get("lastSeen").asString()).isNotBlank();
+        assertThat(r.getContentAsString()).doesNotContain("password").doesNotContain("Hash").doesNotContain("token")
+                .doesNotContain("failed").doesNotContain("$2");
+        assertThat(ownerCount("SELECT count(*) FROM audit_log WHERE action = 'account.exported' AND actor_id = ?::uuid AND target_id = ?::uuid",
+                ana.userId(), ana.userId())).isEqualTo(1);
+        assertThat(call(get("/api/me/export"), null, null).getStatus()).isEqualTo(401);
+    }
+
+    @Test
     @DisplayName("Nome: troca com as regras do cadastro (sem controle, sem link), aparece no /api/me")
     void changeName() throws Exception {
         Session s = register();

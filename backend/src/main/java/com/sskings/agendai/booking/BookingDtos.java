@@ -1,8 +1,11 @@
 package com.sskings.agendai.booking;
 
+import com.sskings.agendai.catalog.CatalogDtos.ServiceView;
 import com.sskings.agendai.common.NoLinks;
 import com.sskings.agendai.common.PlainText;
 import com.sskings.agendai.common.Texts;
+import com.sskings.agendai.schedule.ScheduleDtos.WorkingInterval;
+import com.sskings.agendai.tenant.TenantService;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
@@ -63,6 +66,24 @@ public final class BookingDtos {
 
     public record ExportedCustomer(UUID id, String name, @Schema(nullable = true) String phone, @Schema(nullable = true) String email,
                                    Instant createdAt, @Schema(nullable = true) Instant anonymizedAt) {}
+
+    /**
+     * Tudo do estabelecimento, para o dono levar embora (3.5g2a; antes de encerrar, por exemplo). Horários no fuso do
+     * estabelecimento. Acima do teto ({@code truncated}), vão os mais recentes.
+     */
+    public record BusinessExportView(int formatVersion, Instant exportedAt, TenantService.Profile business,
+                                     TenantService.Policy policy, List<ServiceView> services,
+                                     List<ExportedProfessional> professionals, List<ExportedCustomer> customers,
+                                     boolean customersTruncated, List<BusinessBooking> bookings, boolean bookingsTruncated) {}
+
+    public record ExportedProfessional(UUID id, String name, boolean active, List<UUID> serviceIds,
+                                       List<WorkingInterval> workingHours) {}
+
+    public record BusinessBooking(UUID id, OffsetDateTime start, OffsetDateTime end, UUID serviceId, UUID professionalId,
+                                  UUID customerId, BookingStatus status, BookingSource source,
+                                  int priceCents, @Schema(nullable = true) String contactName,
+                                  @Schema(nullable = true) String contactEmail, @Schema(nullable = true) String note,
+                                  Instant createdAt) {}
 
     public record ExportedBooking(OffsetDateTime start, OffsetDateTime end, String serviceName, String professionalName,
                                   BookingStatus status, BookingSource source, int priceCents,

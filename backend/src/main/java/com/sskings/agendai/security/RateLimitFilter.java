@@ -19,9 +19,10 @@ import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.BiPredicate;
 
 /**
- * Limite por IP nas rotas sem login, por minuto, **no Redis**: vale entre todas as instâncias da API (ADR-007). IPv6
- * conta pelo bloco /64. Dois orçamentos separados: autenticação (cadastro, login, renovação, troca de senha — pequeno, contra força
- * bruta) e página pública (maior, contra robô varrendo a agenda); um não consome o do outro.
+ * Limite por IP, por minuto, **no Redis**: vale entre todas as instâncias da API (ADR-007). IPv6 conta pelo bloco /64.
+ * Três orçamentos separados: autenticação (cadastro, login, renovação, troca de senha e de e-mail — pequeno, contra força
+ * bruta), página pública (maior, contra robô varrendo a agenda) e exportações do painel (respostas grandes); um não
+ * consome o do outro — exportar não derruba o login da equipe atrás do mesmo IP.
  * <p>
  * Redis fora do ar → deixa passar e registra (alerta): a garantia contra força bruta é o bloqueio por conta, no banco;
  * derrubar o login de todos por causa do Redis seria pior.
@@ -31,6 +32,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
 
     static final String PREFIX = "rl:auth:";
     static final String PUBLIC_PREFIX = "rl:public:";
+    static final String EXPORT_PREFIX = "rl:export:";
 
     private final AtomicLong lastWarnMinute = new AtomicLong(-1);
     private final String prefix;
@@ -62,6 +64,18 @@ public class RateLimitFilter extends OncePerRequestFilter {
      */
     public static RateLimitFilter forPublicPages(int perMinute, int perBusinessMinute, StringRedisTemplate redis, Clock clock) {
         return new RateLimitFilter(PUBLIC_PREFIX, RateLimitFilter::publicPage, perMinute, perBusinessMinute, redis, clock);
+    }
+
+    /** Orçamento das exportações do painel (conta, estabelecimento, cliente). */
+    public static RateLimitFilter forExports(int perMinute, StringRedisTemplate redis, Clock clock) {
+        return new RateLimitFilter(EXPORT_PREFIX, RateLimitFilter::export, perMinute, 0, redis, clock);
+    }
+
+    private static final java.util.regex.Pattern EXPORTS =
+            java.util.regex.Pattern.compile("/api/me/export|/api/tenants/[^/]+/export|/api/tenants/[^/]+/customers/[^/]+/export");
+
+    static boolean export(String method, String path) {
+        return "GET".equals(method) && EXPORTS.matcher(path).matches();
     }
 
     /** "/api/public/barbearia/services" → "barbearia" (o link, que identifica o estabelecimento). */

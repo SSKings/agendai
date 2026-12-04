@@ -1,5 +1,5 @@
 import { api } from './client'
-import type { Policy, TenantProfile, TenantProfileInput } from './types'
+import type { BusinessExport, Policy, TenantProfile, TenantProfileInput } from './types'
 
 const url = (t: string) => `/api/tenants/${encodeURIComponent(t)}/policy`
 
@@ -13,4 +13,6 @@ const profileUrl = (t: string) => `/api/tenants/${encodeURIComponent(t)}/profile
 export const profiles = {
   get: (t: string) => api.get<TenantProfile>(profileUrl(t)),
   update: (t: string, p: TenantProfileInput) => api.put<TenantProfile>(profileUrl(t), p),
+  /** Tudo do estabelecimento, para o dono levar (LGPD; antes de encerrar). */
+  exportAll: (t: string) => api.get<BusinessExport>(`/api/tenants/${encodeURIComponent(t)}/export`),
 }

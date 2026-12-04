@@ -167,6 +167,98 @@ class CustomerPrivacyIntegrationTest extends IntegrationTest {
     }
 
     @Test
+    @DisplayName("Exportar o estabelecimento (3.5g2a): cadastro, política, catálogo, equipe com expediente, clientes e agendamentos; sem segredos")
+    void businessExport() throws Exception {
+        Shop s = shop();
+        JsonNode booked = panel(s, "09:00", "11987654321", "Prefere máquina 2");
+        String token = online(s, "10:00", "11912345678", "carla@exemplo.com");
+        MockHttpServletResponse r = call(get(s.base() + "/export"), s.owner().token(), null);
+        assertThat(r.getStatus()).as(r.getContentAsString()).isEqualTo(200);
+        JsonNode e = body(r);
+        assertThat(e.get("exportedAt").asString()).isNotBlank();
+        assertThat(e.get("business").get("slug").asString()).isEqualTo(s.slug());
+        assertThat(e.get("business").get("timeZone").asString()).isEqualTo("America/Sao_Paulo");
+        assertThat(e.get("policy").get("minNoticeMinutes").asInt()).isEqualTo(60);
+        assertThat(e.get("services").get(0).get("name").asString()).isEqualTo("Corte");
+        JsonNode joao = e.get("professionals").get(0);
+        assertThat(joao.get("name").asString()).isEqualTo("João");
+        assertThat(joao.get("serviceIds").get(0).asString()).isEqualTo(s.corte());
+        assertThat(joao.get("workingHours").get(0).get("start").asString()).isEqualTo("09:00");
+        assertThat(e.get("customers").findValuesAsString("name")).containsExactlyInAnyOrder("Bruno Lima", "Carla Dias");
+        assertThat(e.get("customers").findValuesAsString("email")).contains("carla@exemplo.com");
+        JsonNode b = e.get("bookings");
+        assertThat(b).hasSize(2);
+        assertThat(b.get(0).get("start").asString()).isEqualTo(MONDAY + "T10:00:00-03:00");   // mais recente primeiro
+        assertThat(b.get(0).get("contactEmail").asString()).isEqualTo("carla@exemplo.com");
+        assertThat(b.get(0).get("source").asString()).isEqualTo("PUBLIC");
+        assertThat(b.get(1).get("id").asString()).isEqualTo(booked.get("id").asString());
+        assertThat(b.get(1).get("customerId").asString()).isEqualTo(booked.get("customer").get("id").asString());
+        assertThat(b.get(1).get("serviceId").asString()).isEqualTo(s.corte());
+        assertThat(b.get(1).get("professionalId").asString()).isEqualTo(s.joao());
+        assertThat(b.get(1).get("end").asString()).isEqualTo(MONDAY + "T09:30:00-03:00");
+        assertThat(b.get(1).get("note").asString()).isEqualTo("Prefere máquina 2");
+        assertThat(b.get(1).get("status").asString()).isEqualTo("CONFIRMED");
+        assertThat(b.get(1).get("priceCents").asInt()).isEqualTo(4500);
+        assertThat(b.get(1).get("createdAt").asString()).isNotBlank();
+        assertThat(e.get("formatVersion").asInt()).isEqualTo(1);
+        assertThat(e.get("customersTruncated").asBoolean()).isFalse();
+        assertThat(e.get("bookingsTruncated").asBoolean()).isFalse();
+        assertThat(r.getContentAsString()).as("nada de segredo nem da conta da equipe")
+                .doesNotContain(token).doesNotContain("Hash").doesNotContain(s.owner().email());
+        assertThat(ownerCount("SELECT count(*) FROM audit_log WHERE tenant_id = ?::uuid AND action = 'tenant.exported'",
+                s.owner().tenantId())).isEqualTo(1);
+
+        Session pro = register("Paulo Reis", email(), "Loja do Paulo " + UUID.randomUUID().toString().substring(0, 6));
+        addMember(s.owner().tenantId(), pro.userId(), "PROFESSIONAL");
+        assertError(call(get(s.base() + "/export"), pro.token(), null), 403, "Only owners can do this");
+        assertError(call(get(shop().base() + "/export"), s.owner().token(), null), 404, "Tenant not found");
+        assertThat(call(get(s.base() + "/export"), null, null).getStatus()).isEqualTo(401);
+    }
+
+    @Test
+    @DisplayName("Exportar o estabelecimento acima do teto: os mais recentes e a marca de corte (agendamentos e clientes)")
+    void businessExportTruncated() throws Exception {
+        Shop s = shop();
+        String customer = panel(s, "09:00", "11987654321", null).get("customer").get("id").asString();
+        ownerSql("""
+                INSERT INTO bookings (id, tenant_id, professional_id, service_id, customer_id, starts_at, ends_at, blocked_until,
+                                      status, price_cents, created_at, updated_at)
+                SELECT gen_random_uuid(), ?::uuid, ?::uuid, ?::uuid, ?::uuid, t, t + interval '30 minutes', t + interval '30 minutes',
+                       'CANCELLED', 0, t, t
+                  FROM generate_series(timestamptz '2023-01-01', timestamptz '2023-01-01' + interval '19998 hours', interval '1 hour') t""",
+                s.owner().tenantId(), s.joao(), s.corte(), customer);
+        JsonNode exact = body(call(get(s.base() + "/export"), s.owner().token(), null));
+        assertThat(exact.get("bookings")).hasSize(BusinessExport.MAX_ROWS);
+        assertThat(exact.get("bookingsTruncated").asBoolean()).as("exatamente no teto: nada cortado").isFalse();
+        ownerSql("""
+                INSERT INTO bookings (id, tenant_id, professional_id, service_id, customer_id, starts_at, ends_at, blocked_until,
+                                      status, price_cents, created_at, updated_at)
+                VALUES (gen_random_uuid(), ?::uuid, ?::uuid, ?::uuid, ?::uuid, timestamptz '2022-01-01', timestamptz '2022-01-01 00:30',
+                        timestamptz '2022-01-01 00:30', 'CANCELLED', 0, now(), now())""",
+                s.owner().tenantId(), s.joao(), s.corte(), customer);
+        JsonNode e = body(call(get(s.base() + "/export"), s.owner().token(), null));
+        assertThat(e.get("bookingsTruncated").asBoolean()).as("20.001 agendamentos").isTrue();
+        assertThat(e.get("customersTruncated").asBoolean()).isFalse();
+        assertThat(e.toString()).as("o mais antigo ficou de fora").doesNotContain("2021-12-31T21:00:00-03:00");
+        assertThat(e.get("bookings")).hasSize(BusinessExport.MAX_ROWS);
+        assertThat(e.get("bookings").get(0).get("start").asString()).isEqualTo(MONDAY + "T09:00:00-03:00");
+        assertThat(e.get("customers")).hasSize(1);
+
+        Shop t = shop();
+        ownerSql("""
+                INSERT INTO customers (id, tenant_id, name, phone, created_at)
+                SELECT gen_random_uuid(), ?::uuid, 'Cliente', '1' || lpad(n::text, 10, '0'), now() - n * interval '1 second'
+                  FROM generate_series(1, 20001) n""", t.owner().tenantId());
+        JsonNode f = body(call(get(t.base() + "/export"), t.owner().token(), null));
+        assertThat(f.get("customersTruncated").asBoolean()).as("20.001 clientes").isTrue();
+        assertThat(f.get("bookingsTruncated").asBoolean()).isFalse();
+        assertThat(f.get("customers")).hasSize(BusinessExport.MAX_ROWS);
+        assertThat(f.get("customers").get(0).get("phone").asString()).as("o mais recente primeiro").isEqualTo("10000000001");
+        assertThat(f.get("customers").findValuesAsString("phone")).as("o mais antigo ficou de fora").doesNotContain("10000020001");
+        assertThat(f.get("bookings")).isEmpty();
+    }
+
+    @Test
     @DisplayName("Apagar com agendamento por acontecer: 409; depois de cancelar, anonimiza cadastro e agendamentos (o link para de valer)")
     void forget() throws Exception {
         Shop s = shop();

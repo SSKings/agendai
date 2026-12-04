@@ -1,5 +1,5 @@
 import { api } from './client'
-import type { AuthResponse, Me, RegisterInput, Tenant } from './types'
+import type { AccountExport, AuthResponse, Me, RegisterInput, Tenant } from './types'
 
 export const auth = {
   register: (input: RegisterInput) => api.post<void>('/api/auth/register', input),
@@ -13,6 +13,8 @@ export const auth = {
   createBusiness: (businessName: string) => api.post<Tenant>('/api/tenants', { businessName }),
   changePassword: (currentPassword: string, newPassword: string) =>
     api.put<AuthResponse>('/api/me/password', { currentPassword, newPassword }),
+  /** Os dados da própria conta (LGPD). */
+  exportAccount: () => api.get<AccountExport>('/api/me/export'),
   forgotPassword: (email: string) => api.post<void>('/api/auth/password/forgot', { email }),
   resetPassword: (token: string, newPassword: string) => api.post<void>('/api/auth/password/reset', { token, newPassword }),
 }

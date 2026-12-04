@@ -660,6 +660,9 @@
           "name" : {
             "type" : "string"
           },
+          "owner" : {
+            "type" : "boolean"
+          },
           "self" : {
             "type" : "boolean"
           },
@@ -671,7 +674,7 @@
             "type" : "array"
           }
         },
-        "required" : [ "active", "hasAccount", "id", "name", "self", "serviceIds" ],
+        "required" : [ "active", "hasAccount", "id", "name", "owner", "self", "serviceIds" ],
         "type" : "object"
       },
       "Profile" : {
@@ -1932,6 +1935,46 @@
         "tags" : [ "tenant-controller" ]
       }
     },
+    "/api/tenants/{id}/membership" : {
+      "delete" : {
+        "operationId" : "leave",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "team-controller" ]
+      }
+    },
+    "/api/tenants/{id}/membership/step-down" : {
+      "post" : {
+        "operationId" : "stepDown",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "team-controller" ]
+      }
+    },
     "/api/tenants/{id}/policy" : {
       "get" : {
         "operationId" : "policy",
@@ -2495,6 +2538,34 @@
               }
             },
             "description" : "Created"
+          }
+        },
+        "tags" : [ "invite-controller" ]
+      }
+    },
+    "/api/tenants/{tenantId}/professionals/{professionalId}/owner" : {
+      "post" : {
+        "operationId" : "makeOwner",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "tenantId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "professionalId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
           }
         },
         "tags" : [ "invite-controller" ]

@@ -179,18 +179,6 @@ public class TenantService {
         return ZoneId.of(tenants.timeZoneOf(tenantId).orElseThrow(() -> ApiException.notFound(TenantAccess.NOT_FOUND)));
     }
 
-    /** Tira um profissional da equipe (nunca o dono), dentro de uma transação que já passou pelo guard do dono. */
-    @Transactional(propagation = Propagation.MANDATORY)
-    public void removeProfessional(UUID tenantId, UUID userId) {
-        memberships.findById(new Membership.Key(tenantId, userId))
-                .filter(m -> m.getRole() == Role.PROFESSIONAL)
-                .ifPresent(m -> {
-                    memberships.delete(m);
-                    audit.record("team.member_removed", tenantId, userId);
-                });
-        memberships.flush();   // a FK de professionals.user_id (ON DELETE SET NULL) age já, dentro da transação
-    }
-
     /**
      * Quem ainda não é dono de nenhum estabelecimento cria o seu (conta confirmada pelo "esqueci a senha", cujo negócio
      * pendente foi descartado). Uma conta, um estabelecimento próprio: já dono → 409.

@@ -337,3 +337,18 @@ bug, não contra a API comprometida). As ações da conta (sem estabelecimento) 
 para quem consulta como dono das tabelas (operacao.md). O preço: cada política de escrita consulta a participação (uma busca por chave primária) e as
 ações auditadas gravam uma linha a mais na própria transação.
 
+
+## ADR-017 — Mais de um dono; todo estabelecimento tem pelo menos um
+
+**Contexto:** o estabelecimento nascia com um dono e ficava preso a ele: não havia como passar o negócio adiante, nem
+dividir a administração, nem um profissional sair sozinho da equipe.
+**Decisão (3.5g1):** o papel `OWNER` pode estar em mais de uma participação. O dono torna dona a conta de um
+profissional da equipe (só quem já entrou pelo convite); transferir é tornar o outro dono e depois sair ou deixar de
+ser dono. Um dono não tira nem rebaixa outro dono (cada um sai ou deixa de ser dono por conta própria): quem divide a
+administração não perde o negócio para o sócio. Qualquer participante sai sozinho (política `memberships_leave`, V21).
+"Pelo menos um dono" é checado na aplicação depois da trava de escrita do estabelecimento (409) e garantido no banco
+por um gatilho que pega a mesma trava antes de contar (inclusive na exclusão de conta, em cascata); apagar o próprio
+estabelecimento não esbarra nele.
+**Consequência:** a "uma conta, um estabelecimento próprio" vale para criar (`POST /api/tenants`), não para receber a
+propriedade: uma conta pode ser dona de mais de um. Um dono que perca o acesso à conta é resolvido pelo outro dono ou
+pelo suporte — o sistema nunca fica com um estabelecimento sem ninguém que o administre.

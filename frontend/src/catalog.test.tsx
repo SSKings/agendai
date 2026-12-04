@@ -8,8 +8,8 @@ import { renderApp } from './test/render'
 const T = '/api/tenants/t1'
 const CORTE: ServiceView = { id: 's1', name: 'Corte', durationMinutes: 30, bufferMinutes: 10, priceCents: 4500, active: true }
 const BARBA: ServiceView = { id: 's2', name: 'Barba', durationMinutes: 20, bufferMinutes: 0, priceCents: 3000, active: false }
-const JOAO: ProfessionalView = { id: 'p1', name: 'João', active: true, serviceIds: ['s1', 's2'], hasAccount: false, self: false }
-const BETO: ProfessionalView = { id: 'p2', name: 'Beto', active: false, serviceIds: [], hasAccount: false, self: false }
+const JOAO: ProfessionalView = { id: 'p1', name: 'João', active: true, serviceIds: ['s1', 's2'], hasAccount: false, self: false, owner: false }
+const BETO: ProfessionalView = { id: 'p2', name: 'Beto', active: false, serviceIds: [], hasAccount: false, self: false, owner: false }
 const AS_PROFESSIONAL: Me = { ...ME, tenants: [{ ...ME.tenants[0], role: 'PROFESSIONAL' }] }
 
 const logged = (routes: Record<string, unknown>, me: Me = ME) => ({ 'POST /api/auth/refresh': session('tok'), 'GET /api/me': me, ...routes })

@@ -8,8 +8,8 @@ import { renderApp } from './test/render'
 
 const T = '/api/tenants/t1'
 const CORTE: ServiceView = { id: 's1', name: 'Corte', durationMinutes: 30, bufferMinutes: 0, priceCents: 0, active: true }
-const JOAO: ProfessionalView = { id: 'p1', name: 'João', active: true, serviceIds: ['s1'], hasAccount: true, self: false }
-const BETO: ProfessionalView = { id: 'p2', name: 'Beto', active: true, serviceIds: ['s1'], hasAccount: false, self: false }
+const JOAO: ProfessionalView = { id: 'p1', name: 'João', active: true, serviceIds: ['s1'], hasAccount: true, self: false, owner: false }
+const BETO: ProfessionalView = { id: 'p2', name: 'Beto', active: true, serviceIds: ['s1'], hasAccount: false, self: false, owner: false }
 const AS_PRO: Me = { ...ME, tenants: [{ ...ME.tenants[0], role: 'PROFESSIONAL' }] }
 const CODE = 'a'.repeat(43)
 const logged = (routes: Record<string, unknown>, me: Me = ME) => ({ 'POST /api/auth/refresh': session('tok'), 'GET /api/me': me, ...routes })
@@ -37,7 +37,7 @@ describe('convidar para a equipe', () => {
     const writeText = vi.fn(async () => {})
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
     const m = mockApi(logged({
-      [`GET ${T}/professionals`]: [BETO, JOAO, { ...JOAO, id: 'p3', name: 'Caio', self: true }],
+      [`GET ${T}/professionals`]: [BETO, JOAO, { ...JOAO, id: 'p3', name: 'Caio', self: true, owner: false }],
       [`GET ${T}/services`]: [CORTE],
       [`POST ${T}/professionals/p2/invite`]: [201, { code: CODE, expiresAt: '2026-12-03T12:00:00Z' }],
       [`DELETE ${T}/professionals/p2/invite`]: [204],
@@ -85,7 +85,7 @@ describe('aceitar o convite', () => {
       'POST /api/invites/accept': () => ((me = AS_PRO), { tenantId: 't1' }),
       [`GET ${T}/bookings`]: { truncated: false, bookings: [] },
       [`GET ${T}/services`]: [CORTE],
-      [`GET ${T}/professionals`]: [{ ...JOAO, self: true }],
+      [`GET ${T}/professionals`]: [{ ...JOAO, self: true, owner: false }],
     })
     renderApp(`/convite#${CODE}`)
     await userEvent.click(await screen.findByRole('button', { name: 'Aceitar convite' }))
@@ -174,6 +174,102 @@ describe('remover da equipe', () => {
   })
 })
 
+describe('donos e participação (3.5g1)', () => {
+  it('dono torna o profissional dono; quem já é dono aparece como tal, sem remover nem promover', async () => {
+    let promoted = false
+    let fail = true
+    const m = mockApi(logged({
+      [`GET ${T}/professionals`]: () => [{ ...JOAO, owner: promoted }, { ...JOAO, id: 'p3', name: 'Caio', self: true, owner: true }],
+      [`GET ${T}/services`]: [],
+      [`POST ${T}/professionals/p1/owner`]: () => (fail ? ((fail = false), [500, undefined]) : ((promoted = true), [204])),
+    }))
+    renderApp('/e/t1/equipe')
+    const items = await screen.findAllByRole('listitem')
+    expect(within(items[1]).getByText('dono')).toBeInTheDocument()
+    expect(within(items[1]).queryByRole('button', { name: /Tornar|Remover/ })).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: 'Tornar João dono' }))
+    expect(screen.getByText(/João passa a mandar no estabelecimento/)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Confirmar' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Algo deu errado.')
+    await userEvent.click(screen.getByRole('button', { name: 'Confirmar' }))
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Tornar João dono' })).toBeNull())
+    expect(within(screen.getAllByRole('listitem')[0]).getByText('dono')).toBeInTheDocument()
+    expect(m.count('POST', `${T}/professionals/p1/owner`)).toBe(2)
+  })
+
+  it('dono deixa de ser dono (o papel muda na tela); o último dono recebe a explicação', async () => {
+    let me: Me = ME
+    let others = false
+    const m = mockApi(logged({
+      'GET /api/me': () => me,
+      [`GET ${T}/professionals`]: [],
+      [`GET ${T}/services`]: [],
+      [`POST ${T}/membership/step-down`]: () => (others ? ((me = AS_PRO), [204])
+        : ((others = true), [409, { status: 409, message: 'Business needs another owner first' }])),
+    }))
+    renderApp('/e/t1/equipe')
+    const mine = await screen.findByRole('region', { name: 'Sua participação' })
+    expect(within(mine).getByText(/torne-a dona acima/)).toBeInTheDocument()
+    await userEvent.click(within(mine).getByRole('button', { name: 'Deixar de ser dono' }))
+    await userEvent.click(within(mine).getByRole('button', { name: 'Confirmar' }))
+    expect(await within(mine).findByRole('alert')).toHaveTextContent('torne alguém da equipe dono primeiro')
+    await userEvent.click(within(mine).getByRole('button', { name: 'Confirmar' }))
+    await waitFor(() => expect(within(mine).queryByRole('button', { name: /Deixar de ser dono|Confirmar/ })).toBeNull())
+    expect(screen.queryByRole('button', { name: 'Novo profissional' })).toBeNull()
+    expect(m.count('POST', `${T}/membership/step-down`)).toBe(2)
+  })
+
+  it('profissional sai do estabelecimento e volta para o início, sem ele na lista', async () => {
+    let me: Me = AS_PRO
+    const m = mockApi(logged({
+      'GET /api/me': () => me,
+      [`GET ${T}/professionals`]: [],
+      [`GET ${T}/services`]: [],
+      [`DELETE ${T}/membership`]: () => ((me = { ...ME, tenants: [] }), [204]),
+    }))
+    renderApp('/e/t1/equipe')
+    const mine = await screen.findByRole('region', { name: 'Sua participação' })
+    expect(within(mine).queryByRole('button', { name: 'Deixar de ser dono' })).toBeNull()
+    await userEvent.click(within(mine).getByRole('button', { name: 'Sair do estabelecimento' }))
+    await userEvent.click(within(mine).getByRole('button', { name: 'Voltar' }))
+    await userEvent.click(within(mine).getByRole('button', { name: 'Sair do estabelecimento' }))
+    expect(within(mine).getByText(/Você perde o acesso/)).toBeInTheDocument()
+    await userEvent.click(within(mine).getByRole('button', { name: 'Confirmar' }))
+    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent(/^\/$/))
+    expect(m.count('DELETE', `${T}/membership`)).toBe(1)
+  })
+
+  it('saiu, mas recarregar a conta falhou: vai para o início mesmo assim, sem dizer que não saiu', async () => {
+    let left = false
+    mockApi(logged({
+      'GET /api/me': () => (left ? [500, undefined] : AS_PRO),
+      [`GET ${T}/professionals`]: [],
+      [`GET ${T}/services`]: [],
+      [`DELETE ${T}/membership`]: () => ((left = true), [204]),
+    }))
+    renderApp('/e/t1/equipe')
+    const mine = await screen.findByRole('region', { name: 'Sua participação' })
+    await userEvent.click(within(mine).getByRole('button', { name: 'Sair do estabelecimento' }))
+    await userEvent.click(within(mine).getByRole('button', { name: 'Confirmar' }))
+    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent(/^\/$/))
+    expect(screen.queryByText('Não foi possível sair do estabelecimento.')).toBeNull()
+  })
+
+  it('erro ao sair aparece e mantém a pessoa na página', async () => {
+    mockApi(logged({
+      [`GET ${T}/professionals`]: [],
+      [`GET ${T}/services`]: [],
+      [`DELETE ${T}/membership`]: [500, undefined],
+    }))
+    renderApp('/e/t1/equipe')
+    const mine = await screen.findByRole('region', { name: 'Sua participação' })
+    await userEvent.click(within(mine).getByRole('button', { name: 'Sair do estabelecimento' }))
+    await userEvent.click(within(mine).getByRole('button', { name: 'Confirmar' }))
+    expect(await within(mine).findByRole('alert')).toHaveTextContent('Algo deu errado.')
+    expect(screen.getByTestId('location')).toHaveTextContent('/e/t1/equipe')
+  })
+})
+
 describe('sair da conta esquece o convite da aba', () => {
   it('logout limpa o convite guardado', async () => {
     mockApi(logged({ 'POST /api/auth/logout': [204] }))
@@ -193,7 +289,7 @@ describe('profissional da equipe: só a própria agenda', () => {
   it('bloqueios: o formulário só oferece ele mesmo (sem feriado) e só remove os próprios', async () => {
     const m = mockApi(logged({
       [`GET ${T}/time-off`]: [OWN, OTHER],
-      [`GET ${T}/professionals`]: [{ ...JOAO, self: true }, BETO],
+      [`GET ${T}/professionals`]: [{ ...JOAO, self: true, owner: false }, BETO],
       [`POST ${T}/time-off`]: [201, OWN],
     }, AS_PRO))
     renderApp('/e/t1/bloqueios')
@@ -217,7 +313,7 @@ describe('profissional da equipe: só a própria agenda', () => {
   })
 
   it('horários livres: só ele mesmo na lista de profissionais', async () => {
-    mockApi(logged({ [`GET ${T}/services`]: [CORTE], [`GET ${T}/professionals`]: [BETO, { ...JOAO, self: true }] }, AS_PRO))
+    mockApi(logged({ [`GET ${T}/services`]: [CORTE], [`GET ${T}/professionals`]: [BETO, { ...JOAO, self: true, owner: false }] }, AS_PRO))
     renderApp('/e/t1/horarios')
     const pro = await screen.findByLabelText('Profissional')
     expect(within(pro).getAllByRole('option').map((o) => o.textContent)).toEqual(['João'])

@@ -9,6 +9,7 @@ import com.sskings.agendai.security.CurrentUser;
 import com.sskings.agendai.tenant.Membership;
 import com.sskings.agendai.tenant.Role;
 import com.sskings.agendai.tenant.TenantAccess;
+import com.sskings.agendai.tenant.Team;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
@@ -42,6 +43,7 @@ public class CatalogService {
     private final ServiceRepository services;
     private final ProfessionalRepository professionals;
     private final ProfessionalServiceRepository links;
+    private final Team team;
     private final Clock clock;
 
     // ---------- serviços ----------
@@ -89,8 +91,9 @@ public class CatalogService {
         access.member(tenantId);
         Map<UUID, List<UUID>> byProfessional = links.findByTenantId(tenantId).stream().collect(Collectors.groupingBy(
                 l -> l.getId().professionalId(), Collectors.mapping(l -> l.getId().serviceId(), Collectors.toList())));
+        Set<UUID> owners = team.owners(tenantId);
         return professionals.listOf(tenantId).stream()
-                .map(p -> view(p, byProfessional.getOrDefault(p.getId(), List.of())))
+                .map(p -> view(p, byProfessional.getOrDefault(p.getId(), List.of()), owners))
                 .toList();
     }
 
@@ -101,7 +104,7 @@ public class CatalogService {
         checkProfessionalName(tenantId, r.name(), null);
         Set<UUID> ids = knownServices(tenantId, r.serviceIds());
         Professional p = professionals.save(new Professional(tenantId, r.name(), r.active(), clock.instant()));
-        return view(p, link(tenantId, p.getId(), ids));
+        return view(p, link(tenantId, p.getId(), ids), Set.of());   // novo: ainda sem conta
     }
 
     @Transactional
@@ -112,7 +115,7 @@ public class CatalogService {
         Set<UUID> ids = knownServices(tenantId, r.serviceIds());
         p.change(r.name(), r.active());
         links.deleteOf(tenantId, id);                 // DELETE em lote: executa na hora, antes dos novos vínculos
-        return view(p, link(tenantId, id, ids));
+        return view(p, link(tenantId, id, ids), team.owners(tenantId));
     }
 
     private void checkProfessionalName(UUID tenantId, String name, UUID except) {
@@ -137,9 +140,9 @@ public class CatalogService {
         return List.copyOf(serviceIds);
     }
 
-    private static ProfessionalView view(Professional p, List<UUID> serviceIds) {
+    private static ProfessionalView view(Professional p, List<UUID> serviceIds, Set<UUID> owners) {
         return new ProfessionalView(p.getId(), p.getName(), p.isActive(), serviceIds, p.getUserId() != null,
-                CurrentUser.id().map(id -> id.equals(p.getUserId())).orElse(false));
+                CurrentUser.id().map(id -> id.equals(p.getUserId())).orElse(false), p.getUserId() != null && owners.contains(p.getUserId()));
     }
 
     // ---------- página pública (só o que o cliente precisa ver; nada da equipe nem de clientes) ----------

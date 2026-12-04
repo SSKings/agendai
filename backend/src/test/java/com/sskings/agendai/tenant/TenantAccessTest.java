@@ -82,19 +82,19 @@ class TenantAccessTest extends IntegrationTest {
         });
     }
 
-    @Autowired TenantService tenants;
+    @Autowired Team team;
 
     @Test
-    @DisplayName("removeProfessional nunca tira o dono, mesmo se chamado com a conta dele")
+    @DisplayName("Team.remove nunca tira um dono, mesmo se chamado com a conta dele (409)")
     void neverRemovesOwner() throws Exception {
         Session ana = register();
         UUID tenant = UUID.fromString(ana.tenantId());
         UUID owner = UUID.fromString(ana.userId());
         loginAs(owner);
-        tx.executeWithoutResult(s -> {
+        assertThatThrownBy(() -> tx.executeWithoutResult(s -> {
             access.owner(tenant);
-            tenants.removeProfessional(tenant, owner);
-        });
+            team.remove(tenant, owner);
+        })).isInstanceOf(com.sskings.agendai.common.ApiException.class).hasMessage(Team.OWNER_ACCOUNT);
         assertThat(ownerCount("SELECT count(*) FROM memberships WHERE tenant_id = ? AND user_id = ? AND role = 'OWNER'", tenant, owner))
                 .isEqualTo(1);
     }

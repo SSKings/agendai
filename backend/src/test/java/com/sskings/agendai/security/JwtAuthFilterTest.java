@@ -3,7 +3,6 @@ package com.sskings.agendai.security;
 import com.sskings.agendai.config.AgendaiProperties;
 import com.sskings.agendai.support.MutableClock;
 import com.sskings.agendai.user.User;
-import com.sskings.agendai.user.UserRepository;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -26,8 +25,9 @@ class JwtAuthFilterTest {
     private final JwtService jwt = new JwtService(new AgendaiProperties(new AgendaiProperties.Jwt(JwtServiceTest.SECRET, 15),
             new AgendaiProperties.Refresh(30, true), new AgendaiProperties.Login(5, 15), new AgendaiProperties.RateLimit(20, 120, 1200, 10),
             65536, new AgendaiProperties.Cors(List.of())), new MutableClock());
-    private final UserRepository users = mock(UserRepository.class);
-    private final JwtAuthFilter filter = new JwtAuthFilter(jwt, users);
+    private static final java.util.UUID SID = java.util.UUID.randomUUID();
+    private final JwtAuthFilter.SessionCheck sessions = mock(JwtAuthFilter.SessionCheck.class);
+    private final JwtAuthFilter filter = new JwtAuthFilter(jwt, sessions);
     private final User ana = new User("Ana", "ana@x.com", "hash", Instant.now());
 
     @AfterEach
@@ -48,11 +48,12 @@ class JwtAuthFilterTest {
     @Test
     @DisplayName("Token válido da versão atual autentica o usuário carregado do banco")
     void validToken() throws Exception {
-        when(users.findById(ana.getId())).thenReturn(Optional.of(ana));
-        Authentication auth = run("Bearer " + jwt.generate(ana));
+        when(sessions.userOf(SID, ana.getId())).thenReturn(Optional.of(ana));
+        Authentication auth = run("Bearer " + jwt.generate(ana, SID));
         assertThat(auth).isNotNull();
         assertThat(auth.getPrincipal()).isSameAs(ana);
         assertThat(auth.getAuthorities()).extracting(Object::toString).containsExactly("ROLE_USER");
+        assertThat(auth.getDetails()).as("a sessão, para CurrentUser.sessionId()").isEqualTo(SID);
     }
 
     @Test
@@ -61,20 +62,22 @@ class JwtAuthFilterTest {
         assertThat(run(null)).isNull();
         assertThat(run("Basic YTpi")).isNull();
         assertThat(run("Bearer lixo")).isNull();
-        String old = jwt.generate(ana);
+        String old = jwt.generate(ana, SID);
         ana.revokeTokens();
-        when(users.findById(ana.getId())).thenReturn(Optional.of(ana));
+        when(sessions.userOf(SID, ana.getId())).thenReturn(Optional.of(ana));
         assertThat(run("Bearer " + old)).as("versão antiga").isNull();
-        when(users.findById(ana.getId())).thenReturn(Optional.empty());
-        assertThat(run("Bearer " + jwt.generate(ana))).as("usuário não existe mais").isNull();
+        when(sessions.userOf(SID, ana.getId())).thenReturn(Optional.empty());
+        assertThat(run("Bearer " + jwt.generate(ana, SID))).as("usuário apagado ou sessão encerrada (3.5h1): a consulta não acha").isNull();
+        when(sessions.userOf(SID, ana.getId())).thenReturn(Optional.of(ana));
+        assertThat(run("Bearer " + jwt.generate(ana, java.util.UUID.randomUUID()))).as("outra sessão (o mock só conhece SID)").isNull();
     }
 
     @Test
     @DisplayName("Pool sem conexão a tempo: 503 'tente de novo' na hora, sem seguir a cadeia (filtro: o handler global não alcança)")
     void poolExhausted() throws Exception {
-        when(users.findById(ana.getId())).thenThrow(new org.springframework.transaction.CannotCreateTransactionException("pool"));
+        when(sessions.userOf(SID, ana.getId())).thenThrow(new org.springframework.transaction.CannotCreateTransactionException("pool"));
         MockHttpServletRequest req = new MockHttpServletRequest("GET", "/api/me");
-        req.addHeader("Authorization", "Bearer " + jwt.generate(ana));
+        req.addHeader("Authorization", "Bearer " + jwt.generate(ana, SID));
         MockHttpServletResponse res = new MockHttpServletResponse();
         MockFilterChain chain = new MockFilterChain();
         filter.doFilter(req, res, chain);

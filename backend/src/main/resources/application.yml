@@ -157,6 +157,10 @@ agendai:
     every: PT6H                  # retenção do log de auditoria (AuditRetention), uma instância por vez
   closing:
     every: PT1H                  # apaga os estabelecimentos que passaram da carência do encerramento (ClosedTenantsPurge)
+  accounts:
+    every: PT1H                  # limpeza de sessões, tokens, contas não confirmadas e bloqueios de login antigos (AccountsCleanup)
+  invites:
+    every: PT6H                  # convites terminados há 30 dias (InvitesCleanup)
   redrive:
     max: 1000                    # comando avulso de reenvio da fila de falhas (docs/operacao.md)
   max-request-bytes: 65536       # a API só recebe JSON pequeno

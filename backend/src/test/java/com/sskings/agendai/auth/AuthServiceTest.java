@@ -41,16 +41,15 @@ class AuthServiceTest {
     }
 
     @Test
-    @DisplayName("Usuário apagado no meio da requisição: logout, troca de senha e refresh respondem 401, sem revogar nada de ninguém")
+    @DisplayName("Usuário apagado no meio da requisição: troca de senha e refresh respondem 401, sem revogar nada de ninguém")
     void vanishedUser() {
         User gone = new User("Ana", "ana@x.com", "hash", Instant.now());
         when(users.findById(any())).thenReturn(Optional.empty());
-        assertThatThrownBy(() -> service.logout(gone)).isInstanceOf(ApiException.class).hasMessage("Authentication required");
         when(users.findByIdForUpdate(any())).thenReturn(Optional.empty());
-        assertThatThrownBy(() -> service.changePassword(gone, new AuthDtos.ChangePasswordRequest("Atual1234", "Nova12345")))
+        assertThatThrownBy(() -> service.changePassword(gone, new AuthDtos.ChangePasswordRequest("Atual1234", "Nova12345"), "ua"))
                 .isInstanceOf(ApiException.class).hasMessage("Authentication required");
         verifyNoInteractions(refreshTokens);
-        when(refreshTokens.rotate("raw")).thenReturn(new RefreshTokens.Issued("novo", UUID.randomUUID()));
+        when(refreshTokens.rotate("raw")).thenReturn(new RefreshTokens.Issued("novo", UUID.randomUUID(), UUID.randomUUID()));
         assertThatThrownBy(() -> service.refresh("raw")).isInstanceOf(ApiException.class).hasMessage("Authentication required");
     }
 

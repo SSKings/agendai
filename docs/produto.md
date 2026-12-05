@@ -19,7 +19,8 @@ hora que deixam a cadeira vazia.
 ### Conta da equipe
 
 - Cadastro do dono (com o estabelecimento) ou só de profissional (vindo de um convite, sem estabelecimento), entrar,
-  sair, trocar a senha.
+  sair (só deste aparelho), trocar a senha; **aparelhos conectados** na tela da conta (navegador e sistema, último
+  uso): encerrar um aparelho ou todos os outros (3.5h1).
 - **Confirmação de e-mail (3.5b):** o cadastro sempre responde "enviamos um e-mail" — também quando o e-mail já tem
   conta (aí o dono recebe um aviso, e nada muda na conta dele). A conta só vale depois de a pessoa abrir o link (24 h)
   e entrar com a senha que escolheu; é na confirmação que o estabelecimento é criado. Antes disso, não entra, não tem

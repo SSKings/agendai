@@ -1,6 +1,8 @@
-import { useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { auth } from '../api/agendai'
+import type { DeviceSession } from '../api/types'
 import { useAuth } from '../auth/AuthContext'
+import { messageOf } from '../lib/errors'
 import { ExportData } from '../components/ExportData'
 import { Alert, Button, Field, Submit } from '../components/fields'
 import { useSubmit } from '../components/useSubmit'
@@ -44,10 +46,55 @@ export function AccountPage() {
         </p>
         <ExportData label="Exportar meus dados" filename="agendai-minha-conta.json" load={auth.exportAccount} />
       </div>
+      <DeviceSessions />
       <DeleteAccount />
     </section>
   )
 }
+
+/** Onde a conta está logada (3.5h1): encerrar um aparelho ou todos os outros. Encerrar este é como sair. */
+function DeviceSessions() {
+  const { logout } = useAuth()
+  const [list, setList] = useState<DeviceSession[] | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const load = useCallback(() => auth.sessions().then(setList, (e) => setError(messageOf(e, 'Não foi possível carregar as sessões.'))), [])
+  useEffect(() => { void load() }, [load])
+  const act = async (run: () => Promise<unknown>) => {
+    setError(null)
+    try {
+      await run()
+    } catch (e) {
+      setError(messageOf(e, 'Não foi possível encerrar a sessão.'))
+      return
+    }
+    await load()   // a falha ao recarregar tem a mensagem própria (load)
+  }
+  return (
+    <div className="mt-6 space-y-3 rounded-2xl bg-white p-6 shadow-sm ring-1 ring-slate-200">
+      <h2 className="font-semibold text-slate-900">Aparelhos conectados</h2>
+      {error && <Alert>{error}</Alert>}
+      {list === null && !error && <p className="text-sm text-slate-500">Carregando…</p>}
+      {list && (
+        <ul className="divide-y divide-slate-100">
+          {list.map((s) => (
+            <li key={s.id} className="flex items-center justify-between gap-3 py-2">
+              <span className="text-sm text-slate-700">
+                {s.device}{s.current && <strong className="ml-1 text-indigo-700">(este aparelho)</strong>}
+                <span className="block text-xs text-slate-500">Último uso: {DATE_TIME.format(new Date(s.lastUsedAt))}</span>
+              </span>
+              <Button onClick={() => void (s.current ? logout() : act(() => auth.endSession(s.id)))}>
+                {s.current ? 'Sair' : 'Encerrar'}
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {list && list.length > 1 && <Button onClick={() => void act(auth.endOtherSessions)}>Encerrar todas as outras</Button>}
+    </div>
+  )
+}
+
+const DATE_TIME = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Sao_Paulo' })
 
 /** Excluir a conta (3.5g2c): pede a senha numa segunda etapa; deu certo → a sessão acaba e o Gate leva ao login. */
 function DeleteAccount() {

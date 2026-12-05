@@ -24,6 +24,10 @@ interface RefreshTokenRepository extends JpaRepository<RefreshToken, UUID> {
     int revokeFamily(@Param("family") UUID familyId, @Param("now") Instant now);
 
     @Modifying
+    @Query("update RefreshToken r set r.revokedAt = :now where r.userId = :user and r.familyId <> :keep and r.revokedAt is null and r.usedAt is null and r.expiresAt > :now")
+    int revokeOthersOf(@Param("user") UUID userId, @Param("keep") UUID keep, @Param("now") Instant now);
+
+    @Modifying
     @Query("update RefreshToken r set r.revokedAt = :now where r.userId = :user and r.revokedAt is null and r.usedAt is null and r.expiresAt > :now")
     int revokeAllOf(@Param("user") UUID userId, @Param("now") Instant now);
 }

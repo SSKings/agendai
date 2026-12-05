@@ -43,9 +43,15 @@
           "formatVersion" : {
             "format" : "int32",
             "type" : "integer"
+          },
+          "sessions" : {
+            "items" : {
+              "$ref" : "#/components/schemas/ExportedSession"
+            },
+            "type" : "array"
           }
         },
-        "required" : [ "account", "businesses", "devices", "exportedAt", "formatVersion" ],
+        "required" : [ "account", "businesses", "devices", "exportedAt", "formatVersion", "sessions" ],
         "type" : "object"
       },
       "AgendaView" : {
@@ -705,6 +711,27 @@
         "required" : [ "active", "id", "name", "serviceIds", "workingHours" ],
         "type" : "object"
       },
+      "ExportedSession" : {
+        "properties" : {
+          "createdAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "device" : {
+            "type" : "string"
+          },
+          "lastUsedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "revokedAt" : {
+            "format" : "date-time",
+            "type" : [ "string", "null" ]
+          }
+        },
+        "required" : [ "createdAt", "device", "lastUsedAt" ],
+        "type" : "object"
+      },
       "ForgotPasswordRequest" : {
         "properties" : {
           "email" : {
@@ -1163,6 +1190,30 @@
           }
         },
         "required" : [ "active", "bufferMinutes", "durationMinutes", "id", "name", "priceCents" ],
+        "type" : "object"
+      },
+      "SessionView" : {
+        "properties" : {
+          "createdAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "current" : {
+            "type" : "boolean"
+          },
+          "device" : {
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "lastUsedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          }
+        },
+        "required" : [ "createdAt", "current", "device", "id", "lastUsedAt" ],
         "type" : "object"
       },
       "StatusRequest" : {
@@ -1694,6 +1745,56 @@
           }
         },
         "tags" : [ "auth-controller" ]
+      }
+    },
+    "/api/me/sessions" : {
+      "delete" : {
+        "operationId" : "revokeOtherSessions",
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "account-controller" ]
+      },
+      "get" : {
+        "operationId" : "sessions",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/SessionView"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "account-controller" ]
+      }
+    },
+    "/api/me/sessions/{id}" : {
+      "delete" : {
+        "operationId" : "revokeSession",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "account-controller" ]
       }
     },
     "/api/public/{slug}" : {

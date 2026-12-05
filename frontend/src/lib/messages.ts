@@ -22,6 +22,7 @@ const MESSAGES: Record<string, string> = {
   'Invalid session': 'Sua sessão terminou. Entre de novo.',
   'Validation failed': 'Confira os campos.',
   'Tenant not found': 'Estabelecimento não encontrado.',
+  'Session not found': 'Sessão não encontrada. Recarregue a página.',
   'Business not found': 'Estabelecimento não encontrado. Confira o link.',
   'Too many holds': 'Você já tem horários reservados agora. Conclua um deles ou espere 5 minutos.',
   'Hold expired': 'A reserva do horário venceu (5 minutos). Escolha o horário de novo.',

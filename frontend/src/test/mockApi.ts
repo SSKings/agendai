@@ -8,7 +8,9 @@ type Reply = unknown | [number, unknown?]
 type Handler = Reply | ((body: unknown, call: Call) => Reply)
 export type Call = { method: string; path: string; body: unknown; headers: Record<string, string>; credentials?: RequestCredentials }
 
-export function mockApi(routes: Record<string, Handler>) {
+export function mockApi(given: Record<string, Handler>) {
+  // padrão da tela da conta (3.5h1): a lista de aparelhos; o teste que quiser outra resposta a declara
+  const routes: Record<string, Handler> = { 'GET /api/me/sessions': [], ...given }
   const calls: Call[] = []
   const fetch = vi.fn(async (input: string, init: RequestInit = {}) => {
     const url = new URL(input, 'http://localhost')

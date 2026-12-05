@@ -1,6 +1,6 @@
 package com.sskings.agendai.security;
 
-import com.sskings.agendai.user.UserRepository;
+import com.sskings.agendai.user.User;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -12,19 +12,27 @@ import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
 import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
 
 /**
  * Autentica pelo cabeçalho "Authorization: Bearer". Carrega o usuário do banco a cada requisição: token de versão
- * antiga (logout, troca de senha) ou de usuário que não existe mais não autentica.
+ * antiga (troca de senha), de sessão encerrada (sair, lista de aparelhos) ou de usuário que não existe mais não
+ * autentica.
  */
 public class JwtAuthFilter extends OncePerRequestFilter {
 
     private final JwtService jwt;
-    private final UserRepository users;
+    private final SessionCheck sessions;
 
-    public JwtAuthFilter(JwtService jwt, UserRepository users) {
+    public JwtAuthFilter(JwtService jwt, SessionCheck sessions) {
         this.jwt = jwt;
-        this.users = users;
+        this.sessions = sessions;
+    }
+
+    /** A conta do token, só se a sessão dele é dela e segue ativa (3.5h1; implementada em auth, dona das sessões). */
+    public interface SessionCheck {
+        Optional<User> userOf(UUID sessionId, UUID userId);
     }
 
     @Override
@@ -35,10 +43,13 @@ public class JwtAuthFilter extends OncePerRequestFilter {
             JwtService.Claims claims = jwt.validate(header.substring(7).trim());
             if (claims != null) {
                 try {
-                    users.findById(claims.userId())
+                    sessions.userOf(claims.sessionId(), claims.userId())
                             .filter(u -> u.getTokenVersion() == claims.version())
-                            .ifPresent(u -> SecurityContextHolder.getContext().setAuthentication(
-                                    new UsernamePasswordAuthenticationToken(u, null, List.of(new SimpleGrantedAuthority("ROLE_USER")))));
+                            .ifPresent(u -> {
+                                var auth = new UsernamePasswordAuthenticationToken(u, null, List.of(new SimpleGrantedAuthority("ROLE_USER")));
+                                auth.setDetails(claims.sessionId());   // CurrentUser.sessionId()
+                                SecurityContextHolder.getContext().setAuthentication(auth);
+                            });
                 } catch (org.springframework.transaction.CannotCreateTransactionException e) {
                     // pool sem conexão a tempo: aqui é filtro (o GlobalExceptionHandler não alcança) — 503, não 500
                     response.setStatus(503);

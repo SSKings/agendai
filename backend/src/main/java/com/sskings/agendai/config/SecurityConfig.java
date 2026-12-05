@@ -4,7 +4,6 @@ import com.sskings.agendai.security.JwtAuthFilter;
 import com.sskings.agendai.security.JwtService;
 import com.sskings.agendai.security.RateLimitFilter;
 import com.sskings.agendai.security.RequestSizeLimitFilter;
-import com.sskings.agendai.user.UserRepository;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
@@ -45,7 +44,8 @@ public class SecurityConfig {
     }
 
     @Bean
-    SecurityFilterChain api(HttpSecurity http, JwtService jwt, UserRepository users, AgendaiProperties props, Clock clock,
+    SecurityFilterChain api(HttpSecurity http, JwtService jwt, JwtAuthFilter.SessionCheck sessions,
+                           AgendaiProperties props, Clock clock,
                             StringRedisTemplate redis,
                             @Value("${springdoc.swagger-ui.enabled:false}") boolean docs) throws Exception {
         PathPatternRequestMatcher.Builder path = PathPatternRequestMatcher.withDefaults();
@@ -92,7 +92,7 @@ public class SecurityConfig {
                         UsernamePasswordAuthenticationFilter.class)
                 // criado aqui (e não como @Bean): só roda dentro da cadeia de segurança, nunca registrado de novo no
                 // servidor como filtro solto — o que também o executaria antes de o banco estar pronto
-                .addFilterBefore(new JwtAuthFilter(jwt, users), UsernamePasswordAuthenticationFilter.class)
+                .addFilterBefore(new JwtAuthFilter(jwt, sessions), UsernamePasswordAuthenticationFilter.class)
                 .build();
     }
 

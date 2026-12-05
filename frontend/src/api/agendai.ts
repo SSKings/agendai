@@ -1,11 +1,15 @@
 import { api } from './client'
-import type { AccountExport, AuthResponse, Me, RegisterInput, Tenant } from './types'
+import type { AccountExport, AuthResponse, Me, RegisterInput, Tenant, DeviceSession } from './types'
 
 export const auth = {
   register: (input: RegisterInput) => api.post<void>('/api/auth/register', input),
   confirmEmail: (token: string, password: string) => api.post<AuthResponse>('/api/auth/email/confirm', { token, password }),
   login: (email: string, password: string) => api.post<AuthResponse>('/api/auth/login', { email, password }),
   logout: () => api.post<void>('/api/auth/logout'),
+  /** Sessões por aparelho (3.5h1): listar, encerrar uma, encerrar as outras. */
+  sessions: () => api.get<DeviceSession[]>('/api/me/sessions'),
+  endSession: (id: string) => api.del(`/api/me/sessions/${encodeURIComponent(id)}`),
+  endOtherSessions: () => api.del('/api/me/sessions'),
   me: () => api.get<Me>('/api/me'),
   changeName: (name: string) => api.put<AuthResponse['user']>('/api/me/name', { name }),
   changeEmail: (newEmail: string, currentPassword: string) => api.post<void>('/api/me/email', { newEmail, currentPassword }),

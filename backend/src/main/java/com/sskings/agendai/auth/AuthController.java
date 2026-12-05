@@ -71,7 +71,7 @@ public class AuthController {
 
     @PostMapping("/api/auth/logout")
     public ResponseEntity<Void> logout() {
-        service.logout(CurrentUser.get());
+        service.logout(CurrentUser.get(), CurrentUser.sessionId());
         return ResponseEntity.noContent().header(HttpHeaders.SET_COOKIE, cookie.cleared()).build();
     }
 
@@ -92,8 +92,8 @@ public class AuthController {
     }
 
     @PutMapping("/api/me/password")
-    public ResponseEntity<AuthResponse> changePassword(@Valid @RequestBody ChangePasswordRequest req) {
-        return respond(HttpStatus.OK, service.changePassword(CurrentUser.get(), req));
+    public ResponseEntity<AuthResponse> changePassword(@Valid @RequestBody ChangePasswordRequest req, HttpServletRequest http) {
+        return respond(HttpStatus.OK, service.changePassword(CurrentUser.get(), req, http.getHeader(HttpHeaders.USER_AGENT)));
     }
 
     private ResponseEntity<AuthResponse> respond(HttpStatus status, AuthService.Session s) {

@@ -16,14 +16,16 @@ import java.time.temporal.ChronoUnit;
 import java.util.UUID;
 
 /**
- * JWT HS256: sujeito = id do usuário (não o e-mail), issuer fixo, expiração e a versão de token ("ver"). Logout e
- * troca de senha incrementam User.tokenVersion: todos os tokens anteriores param de valer na hora.
+ * JWT HS256: sujeito = id do usuário (não o e-mail), issuer fixo, expiração, a versão de token ("ver") e a sessão
+ * ("sid", 3.5h1). Troca e redefinição de senha incrementam User.tokenVersion: todos os tokens anteriores param de valer
+ * na hora; sair ou encerrar uma sessão derruba só os tokens dela (o filtro confere a sessão a cada requisição).
  */
 @Service
 public class JwtService {
 
     static final String ISSUER = "agendai-api";
     static final String VERSION_CLAIM = "ver";
+    static final String SESSION_CLAIM = "sid";
 
     private final Algorithm algorithm;
     private final long expirationMinutes;
@@ -56,11 +58,13 @@ public class JwtService {
         return key;
     }
 
-    public String generate(User user) {
+    /** Access token da sessão {@code sessionId} (3.5h1: encerrar a sessão derruba o token na hora). */
+    public String generate(User user, UUID sessionId) {
         return JWT.create()
                 .withIssuer(ISSUER)
                 .withSubject(user.getId().toString())
                 .withClaim(VERSION_CLAIM, user.getTokenVersion())
+                .withClaim(SESSION_CLAIM, sessionId.toString())
                 .withIssuedAt(clock.instant())
                 .withExpiresAt(clock.instant().plus(expirationMinutes, ChronoUnit.MINUTES))
                 .sign(algorithm);
@@ -71,13 +75,15 @@ public class JwtService {
         try {
             var verification = (JWTVerifier.BaseVerification) JWT.require(algorithm)
                     .withIssuer(ISSUER)
-                    .withClaimPresence(VERSION_CLAIM);
+                    .withClaimPresence(VERSION_CLAIM)
+                    .withClaimPresence(SESSION_CLAIM);
             DecodedJWT jwt = verification.build(clock).verify(token);
-            return new Claims(UUID.fromString(jwt.getSubject()), jwt.getClaim(VERSION_CLAIM).asInt());
+            return new Claims(UUID.fromString(jwt.getSubject()), jwt.getClaim(VERSION_CLAIM).asInt(),
+                    UUID.fromString(jwt.getClaim(SESSION_CLAIM).asString()));
         } catch (JWTVerificationException | IllegalArgumentException | NullPointerException ex) {
             return null;
         }
     }
 
-    public record Claims(UUID userId, int version) {}
+    public record Claims(UUID userId, int version, UUID sessionId) {}
 }

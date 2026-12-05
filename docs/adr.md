@@ -113,8 +113,23 @@ SameSite=Strict`, de uso único com rotação; reuso de um refresh já trocado r
 **Emenda (3.5d) — cookie do aparelho:** além do refresh, o login (e a confirmação do cadastro) grava um segundo cookie,
 `agendai_device` (256 bits aleatórios, HttpOnly, Secure, SameSite=Strict, Path=/api/auth, 400 dias), que não é
 credencial: só identifica o navegador para avisar o dono de um login de aparelho novo. No banco, só o SHA-256 por conta
-(`known_devices`, até 20). Não é apagado no logout (o aparelho continua conhecido). A 3.5h (sessões por aparelho) decide
-se as famílias de refresh passam a se ligar a ele.
+(`known_devices`, até 20). Não é apagado no logout (o aparelho continua conhecido).
+
+**Emenda (3.5h1) — sessões por aparelho:** cada login (ou confirmação de cadastro, ou troca de senha) abre uma sessão
+(`user_sessions`, V25): a família de refresh do ADR-005 ganha linha própria, com o rótulo do aparelho (navegador e
+sistema por uma lista fechada, nunca o User-Agent cru; sem IP), quando entrou e o último uso (a renovação). O access
+token leva o id da sessão (`sid`) e o filtro confere a cada requisição que ela segue ativa — uma consulta por chave
+primária a mais, junto com a da conta: encerrar uma sessão derruba o access token dela na hora, não em 15 min.
+**Sair passa a encerrar só a sessão deste aparelho** (antes revogava todas); "sair dos outros aparelhos" e encerrar um
+aparelho específico ficam na tela da conta. Trocar ou redefinir a senha continua derrubando todas (versão do token).
+A sessão não se liga ao cookie do aparelho: aquele cookie só serve ao aviso de aparelho novo, e uma sessão é um login,
+não um navegador (dois logins no mesmo navegador são duas sessões até um deles sair). A versão do token (`tokenVersion`)
+fica como segunda trava na troca e na redefinição de senha: derruba todos os access tokens mesmo se uma sessão escapar
+da revogação em lote. O filtro confere conta, versão e sessão numa consulta só (junção por chaves primárias). A V25
+cria uma sessão para cada família de refresh existente (ativa se ainda tem token utilizável), sem teste de migração
+dedicado (o upgrade do CI de produção passa por ela com dados). **Atualização:** esta versão exige parar a API antiga
+antes da migração (uma API antiga grava refresh sem sessão e o login dela falharia) e todos os access tokens emitidos
+antes caem uma vez (sem `sid`; o front renova sozinho pelo refresh).
 
 ## ADR-006 — Isolamento entre estabelecimentos em três camadas, com Row-Level Security
 
@@ -307,7 +322,7 @@ e não confirmada — e calcula o BCrypt antes de travar a linha da conta (senã
 quando a conta existe). Contas de antes da 3.5b contam como confirmadas.
 **Consequência:** cadastro e login deixam de ser oráculos de conta; o dono do e-mail decide se a conta existe. O
 preço: um passo a mais no cadastro, a mensagem de login recusado fica genérica (cita confirmação e bloqueio), e o
-cadastro depende do Redis (limite por destino) e do e-mail. Contas que nunca confirmam ficam até a limpeza da 3.5h.
+cadastro depende do Redis (limite por destino) e do e-mail. Contas que nunca confirmam são apagadas pela limpeza da 3.5h1 (7 dias sem link valendo).
 
 
 ## ADR-015 — Link do estabelecimento editável: o antigo continua e não volta ao mercado

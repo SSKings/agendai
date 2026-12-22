@@ -5,7 +5,7 @@
 	<parent>
 		<groupId>org.springframework.boot</groupId>
 		<artifactId>spring-boot-starter-parent</artifactId>
-		<version>4.2.0</version>
+		<version>4.2.1</version>
 		<relativePath/>
 	</parent>
 	<groupId>com.sskings</groupId>
@@ -22,7 +22,7 @@
 		<java.version>17</java.version>
 		<!-- vazio por padrão: o JaCoCo preenche no verify; sem isso, quem roda sem ele (PIT) recebe "@{argLine}" literal -->
 		<argLine></argLine>
-		<springdoc.version>3.2.1</springdoc.version>
+		<springdoc.version>3.3.0</springdoc.version>
 		<archunit.version>1.5.1</archunit.version>
 		<!--
 			Versões acima das que o Spring Boot gerencia, para corrigir CVEs. Remova cada linha quando o Boot passar a
@@ -227,7 +227,7 @@
 				     fora (cobertos pelos testes de unidade, que são o alvo da mutação ali). -->
 				<groupId>org.pitest</groupId>
 				<artifactId>pitest-maven</artifactId>
-				<version>1.30.2</version>
+				<version>1.31.0</version>
 				<dependencies>
 					<dependency>
 						<groupId>org.pitest</groupId>
